@@ -45,7 +45,7 @@ html[data-rcc-locale-active] :is(
 /* Outline the translatable regions (cleanClone stripped the markup CC's own
    CSS targets). Reuse CC's --ccve-* highlight vars to match its yellow
    highlighted state; hex fallbacks cover when those vars don't resolve here. */
-html[data-rcc-locale-active] [data-rcc-translation-root] [data-rosey]:not([data-rcc-ignore]):not([data-rcc-stale]) {
+html[data-rcc-locale-active] [data-rcc-translation-root] [data-rosey]:not([data-rcc-ignore]):not([data-rcc-stale]):not([data-rcc-empty]) {
 	outline: var(--ccve-editable-outline-width, 2px) solid var(--ccve-color-sol, #f7c948) !important;
 	outline-offset: calc(var(--ccve-editable-outline-width, 2px) * -1) !important;
 }

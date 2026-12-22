@@ -59,6 +59,8 @@ function newTrackedEntry(
 	element: HTMLElement,
 	roseyKey: string,
 ): TrackedElement {
+	// Empty source gets no editor, so the outline CSS skips it.
+	element.toggleAttribute("data-rcc-empty", isEmptySource(element.innerHTML));
 	return {
 		element,
 		roseyKey,
