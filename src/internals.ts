@@ -6,6 +6,7 @@
 export { detectProject } from "./cli/init/detect";
 export { CLIENT_FILENAME, installClient } from "./install-client";
 export { resolveRoseyConfig } from "./rosey-config";
+export { resolveRoseyKey } from "./rosey-key";
 export {
 	collapseSerializerNoise,
 	padBlockBoundaries,

@@ -54,6 +54,16 @@ interface RoseyConfig {
 declare function resolveRoseyConfig(cwd?: string, env?: NodeJS.ProcessEnv): RoseyConfig;
 
 /**
+ * Resolve an element's full Rosey key by walking up from the element itself,
+ * collecting `data-rosey-ns` segments until a `data-rosey-root` boundary, and
+ * joining them with its `data-rosey` value (`root:ns:ns:localKey`).
+ *
+ * Mirrors Rosey's generator: an empty namespace is a segment, an empty root
+ * isn't.
+ */
+declare function resolveRoseyKey(el: Element): string | null;
+
+/**
  * Compare key for two HTML strings: flattens whitespace between tags, `<br/>` vs
  * `<br>`, and whitespace runs. Folding `<br>` to a space means a break-only
  * change doesn't flag; word changes still do. List tightness needs a DOM, so
@@ -133,4 +143,4 @@ declare global {
 
 declare function normalizeSource(s: string): string;
 
-export { CLIENT_FILENAME, collapseSerializerNoise, detectProject, installClient, normalizeSource, padBlockBoundaries, resolveRoseyConfig };
+export { CLIENT_FILENAME, collapseSerializerNoise, detectProject, installClient, normalizeSource, padBlockBoundaries, resolveRoseyConfig, resolveRoseyKey };

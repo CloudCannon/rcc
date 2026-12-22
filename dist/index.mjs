@@ -226,20 +226,20 @@ async function discoverLocales() {
 function resolveRoseyKey(el) {
   const localKey = el.getAttribute("data-rosey");
   if (!localKey) return null;
-  const nsParts = [];
-  let current = el.parentElement;
+  const parts = [];
+  let current = el;
   while (current) {
+    const ns = current.getAttribute("data-rosey-ns");
+    if (ns !== null) parts.push(ns);
     const root = current.getAttribute("data-rosey-root");
     if (root !== null) {
-      if (root) nsParts.push(root);
+      if (root) parts.push(root);
       break;
     }
-    const ns = current.getAttribute("data-rosey-ns");
-    if (ns) nsParts.push(ns);
     current = current.parentElement;
   }
-  nsParts.reverse();
-  return [...nsParts, localKey].join(":");
+  parts.reverse();
+  return [...parts, localKey].join(":");
 }
 
 // src/serializer-noise.ts

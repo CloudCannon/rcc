@@ -259,6 +259,26 @@ function resolveRoseyConfig(cwd = process.cwd(), env = process.env) {
   return { ...readConfigFile(cwd), ...readEnv(env) };
 }
 
+// src/rosey-key.ts
+function resolveRoseyKey(el) {
+  const localKey = el.getAttribute("data-rosey");
+  if (!localKey) return null;
+  const parts = [];
+  let current = el;
+  while (current) {
+    const ns = current.getAttribute("data-rosey-ns");
+    if (ns !== null) parts.push(ns);
+    const root = current.getAttribute("data-rosey-root");
+    if (root !== null) {
+      if (root) parts.push(root);
+      break;
+    }
+    current = current.parentElement;
+  }
+  parts.reverse();
+  return [...parts, localKey].join(":");
+}
+
 // src/serializer-noise.ts
 function collapseSerializerNoise(s) {
   return s.replace(/>\s+</g, "><").replace(/<br\b[^>]*>/gi, " ").replace(/\s+/g, " ").trim();
@@ -292,5 +312,6 @@ export {
   installClient,
   normalizeSource,
   padBlockBoundaries,
-  resolveRoseyConfig
+  resolveRoseyConfig,
+  resolveRoseyKey
 };

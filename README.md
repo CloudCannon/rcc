@@ -105,8 +105,8 @@ On Astro and other bundled frameworks you can import the bare specifier `rosey-c
 | ---------------------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
 | `data-rosey="{key}"`         | Translatable elements | Rosey translation key                                                                            |
 | `data-rcc-ignore`            | Translatable elements | Opt out of locale switching                                                                      |
-| `data-rosey-root="{prefix}"` | Parent elements       | Root namespace prefix (stops upward traversal)                                                   |
-| `data-rosey-ns="{segment}"`  | Parent elements       | Namespace segment for child keys                                                                 |
+| `data-rosey-root="{prefix}"` | Any element           | Root namespace prefix (stops upward traversal)                                                   |
+| `data-rosey-ns="{segment}"`  | Any element           | Namespace segment for its own key and child keys                                                 |
 | `data-rcc`                   | Container element     | Set the snapshot boundary — use to include nav/footer in locale switching (defaults to `<main>`) |
 | `data-rcc-exclude="de,es"`   | Container element     | Hide locales from the switcher on this page                                                      |
 | `data-rcc-verbose`           | Any element           | Enable verbose console logging                                                                   |
