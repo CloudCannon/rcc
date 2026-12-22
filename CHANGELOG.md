@@ -61,6 +61,9 @@ copy, and Rosey builds from the old one.
   with a folder named `locales` that had `base.json` beside it. They now use the
   same paths as Rosey. If you pass `--base` to `rosey generate`, set `base` in the
   config too.
+- **A locale file that isn't valid JSON** was replaced with the source text, losing
+  its translations. `write-locales` now stops with an error and leaves the file
+  alone.
 - **YAML in the Rosey config.** A comment after a list item, such as
   `- fr # French`, was read as part of the locale code.
 - **YAML in `init`:**

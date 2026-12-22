@@ -192,3 +192,16 @@ test("whitespace-only source is treated as empty and pruned", async () => {
 		"whitespace-only source pruned",
 	);
 });
+
+test("an unreadable locale file is an error and is left as it is", async () => {
+	const { roseyDir, dest } = seed({ base: { title: baseKey("Hello") } });
+	const file = path.join(roseyDir, "locales", "fr.json");
+	const broken = '{"title":{"original":"Hello","value":"Bonjour"},}';
+	fs.writeFileSync(file, broken);
+
+	await assert.rejects(
+		writeLocales({ roseyDir, dest, locales: ["fr"] }),
+		/Could not read .*fr\.json/,
+	);
+	assert.equal(fs.readFileSync(file, "utf-8"), broken);
+});

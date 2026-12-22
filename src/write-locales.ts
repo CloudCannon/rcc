@@ -160,8 +160,13 @@ export async function writeLocales(
 		try {
 			const raw = await fs.promises.readFile(localePath, "utf-8");
 			existing = JSON.parse(raw);
-		} catch {
-			// File doesn't exist yet — start fresh
+		} catch (err) {
+			// Only a missing file starts fresh. Anything else may hold translations.
+			if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+				throw new Error(
+					`Could not read ${localePath}. Fix it and run this again. The file hasn't been changed.\n${(err as Error).message}`,
+				);
+			}
 		}
 
 		const unusedKeys = Object.keys(existing).filter((key) => !(key in keys));

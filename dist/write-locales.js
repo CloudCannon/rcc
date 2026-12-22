@@ -9008,7 +9008,13 @@ async function writeLocales(options) {
     try {
       const raw = await import_node_fs3.default.promises.readFile(localePath, "utf-8");
       existing = JSON.parse(raw);
-    } catch {
+    } catch (err) {
+      if (err.code !== "ENOENT") {
+        throw new Error(
+          `Could not read ${localePath}. Fix it and run this again. The file hasn't been changed.
+${err.message}`
+        );
+      }
     }
     const unusedKeys = Object.keys(existing).filter((key) => !(key in keys));
     if (!options.keepUnused) {
