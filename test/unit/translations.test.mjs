@@ -9,7 +9,6 @@ import {
 	mergeTranslations,
 	normalizeSourceNode,
 	prepareTranslations,
-	resolveRoseyDir,
 	validateHtml,
 } from "../../dist/internals.mjs";
 import { writeLocales } from "../../dist/write-locales.mjs";
@@ -282,19 +281,16 @@ test("the locale is matched without regard to case", async () => {
 	await assert.rejects(site.prepare({ locale: "de" }), /No de\.json/);
 });
 
-test("resolveRoseyDir prefers --source, then the config's locales", () => {
-	const config = { localesDir: "content/rosey/locales" };
-	assert.equal(resolveRoseyDir("other", config), "other");
-	assert.equal(resolveRoseyDir(undefined, config), "content/rosey");
-	assert.equal(resolveRoseyDir(undefined, {}), "rosey");
-});
-
 test("the CLI reads the rosey config, prepares and merges", () => {
 	const site = seed({ title: entry("Hello") });
-	fs.renameSync(site.roseyDir, path.join(site.root, "i18n"));
+	fs.mkdirSync(path.join(site.root, "i18n"));
+	fs.renameSync(
+		path.join(site.roseyDir, "locales"),
+		path.join(site.root, "i18n/translations"),
+	);
 	fs.writeFileSync(
 		path.join(site.root, "rosey.yml"),
-		"locales: i18n/locales\n",
+		"locales: i18n/translations\n",
 	);
 	const run = (...args) =>
 		spawnSync(process.execPath, [CLI, ...args], {

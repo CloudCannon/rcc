@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { resolveRoseyConfig, resolveRoseyDir } from "../rosey-config";
+import { resolveRoseyConfig, resolveRoseyPaths } from "../rosey-config";
 import { mergeTranslations } from "../translations";
 
 const HELP = `Usage: rosey-cloudcannon-connector merge-translations --locale <code> [options]
@@ -9,7 +9,7 @@ task file. Entries with no "value" are left for next time.
 
 Options:
   -l, --locale <code>    Locale to merge (required)
-  -s, --source <dir>     Rosey directory (default: dir of the config's \`locales\`, else rosey)
+  -s, --source <dir>     Directory with base.json and locales/ (default: config \`base\` and \`locales\`, else rosey)
   -i, --input <path>     Task file (default: <source>/.rcc/translation-task-<code>.json)
   --dry-run              Print the result without changing any file
   -h, --help             Show this help message
@@ -34,7 +34,7 @@ export async function run(argv: string[]): Promise<void> {
 	const dryRun = flags["dry-run"] ?? false;
 
 	const result = await mergeTranslations({
-		roseyDir: resolveRoseyDir(flags.source, resolveRoseyConfig()),
+		...resolveRoseyPaths(flags.source, resolveRoseyConfig()),
 		locale: flags.locale,
 		input: flags.input,
 		dryRun,

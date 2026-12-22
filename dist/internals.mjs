@@ -108,17 +108,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path6) {
-      const ctrl = callVisitor(key, node, visitor, path6);
+    function visit_(key, node, visitor, path7) {
+      const ctrl = callVisitor(key, node, visitor, path7);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path6, ctrl);
-        return visit_(key, ctrl, visitor, path6);
+        replaceNode(key, path7, ctrl);
+        return visit_(key, ctrl, visitor, path7);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path6 = Object.freeze(path6.concat(node));
+          path7 = Object.freeze(path7.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path6);
+            const ci = visit_(i, node.items[i], visitor, path7);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -129,13 +129,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path6 = Object.freeze(path6.concat(node));
-          const ck = visit_("key", node.key, visitor, path6);
+          path7 = Object.freeze(path7.concat(node));
+          const ck = visit_("key", node.key, visitor, path7);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path6);
+          const cv = visit_("value", node.value, visitor, path7);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -156,17 +156,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path6) {
-      const ctrl = await callVisitor(key, node, visitor, path6);
+    async function visitAsync_(key, node, visitor, path7) {
+      const ctrl = await callVisitor(key, node, visitor, path7);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path6, ctrl);
-        return visitAsync_(key, ctrl, visitor, path6);
+        replaceNode(key, path7, ctrl);
+        return visitAsync_(key, ctrl, visitor, path7);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path6 = Object.freeze(path6.concat(node));
+          path7 = Object.freeze(path7.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path6);
+            const ci = await visitAsync_(i, node.items[i], visitor, path7);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -177,13 +177,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path6 = Object.freeze(path6.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path6);
+          path7 = Object.freeze(path7.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path7);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path6);
+          const cv = await visitAsync_("value", node.value, visitor, path7);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -210,23 +210,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path6) {
+    function callVisitor(key, node, visitor, path7) {
       if (typeof visitor === "function")
-        return visitor(key, node, path6);
+        return visitor(key, node, path7);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path6);
+        return visitor.Map?.(key, node, path7);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path6);
+        return visitor.Seq?.(key, node, path7);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path6);
+        return visitor.Pair?.(key, node, path7);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path6);
+        return visitor.Scalar?.(key, node, path7);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path6);
+        return visitor.Alias?.(key, node, path7);
       return void 0;
     }
-    function replaceNode(key, path6, node) {
-      const parent = path6[path6.length - 1];
+    function replaceNode(key, path7, node) {
+      const parent = path7[path7.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -838,10 +838,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path6, value) {
+    function collectionFromPath(schema, path7, value) {
       let v = value;
-      for (let i = path6.length - 1; i >= 0; --i) {
-        const k = path6[i];
+      for (let i = path7.length - 1; i >= 0; --i) {
+        const k = path7[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -860,7 +860,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path6) => path6 == null || typeof path6 === "object" && !!path6[Symbol.iterator]().next().done;
+    var isEmptyPath = (path7) => path7 == null || typeof path7 === "object" && !!path7[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -890,11 +890,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path6, value) {
-        if (isEmptyPath(path6))
+      addIn(path7, value) {
+        if (isEmptyPath(path7))
           this.add(value);
         else {
-          const [key, ...rest] = path6;
+          const [key, ...rest] = path7;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -908,8 +908,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path6) {
-        const [key, ...rest] = path6;
+      deleteIn(path7) {
+        const [key, ...rest] = path7;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -923,8 +923,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path6, keepScalar) {
-        const [key, ...rest] = path6;
+      getIn(path7, keepScalar) {
+        const [key, ...rest] = path7;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -942,8 +942,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path6) {
-        const [key, ...rest] = path6;
+      hasIn(path7) {
+        const [key, ...rest] = path7;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -953,8 +953,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path6, value) {
-        const [key, ...rest] = path6;
+      setIn(path7, value) {
+        const [key, ...rest] = path7;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3469,9 +3469,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path6, value) {
+      addIn(path7, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path6, value);
+          this.contents.addIn(path7, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3546,14 +3546,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path6) {
-        if (Collection.isEmptyPath(path6)) {
+      deleteIn(path7) {
+        if (Collection.isEmptyPath(path7)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path6) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path7) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3568,10 +3568,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path6, keepScalar) {
-        if (Collection.isEmptyPath(path6))
+      getIn(path7, keepScalar) {
+        if (Collection.isEmptyPath(path7))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path6, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path7, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3582,10 +3582,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path6) {
-        if (Collection.isEmptyPath(path6))
+      hasIn(path7) {
+        if (Collection.isEmptyPath(path7))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path6) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path7) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3602,13 +3602,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path6, value) {
-        if (Collection.isEmptyPath(path6)) {
+      setIn(path7, value) {
+        if (Collection.isEmptyPath(path7)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path6), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path7), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path6, value);
+          this.contents.setIn(path7, value);
         }
       }
       /**
@@ -5569,9 +5569,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path6) => {
+    visit.itemAtPath = (cst, path7) => {
       let item = cst;
-      for (const [field, index] of path6) {
+      for (const [field, index] of path7) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5580,23 +5580,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path6) => {
-      const parent = visit.itemAtPath(cst, path6.slice(0, -1));
-      const field = path6[path6.length - 1][0];
+    visit.parentCollection = (cst, path7) => {
+      const parent = visit.itemAtPath(cst, path7.slice(0, -1));
+      const field = path7[path7.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path6, item, visitor) {
-      let ctrl = visitor(item, path6);
+    function _visit(path7, item, visitor) {
+      let ctrl = visitor(item, path7);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path6.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path7.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5607,10 +5607,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path6);
+            ctrl = ctrl(item, path7);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path6) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path7) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7364,10 +7364,11 @@ var require_dist = __commonJS({
 // src/cli/init/actions.ts
 import { execSync } from "child_process";
 import fs from "fs";
-import path from "path";
+import path2 from "path";
 
 // src/cli/init/yaml-config.ts
 var import_yaml = __toESM(require_dist());
+import path from "path";
 function applyEdits(raw, edits) {
   let result = raw;
   for (const { start, end, text } of [...edits].sort(
@@ -7455,7 +7456,7 @@ function contentEnd(node) {
   }
   return range(node)[1];
 }
-function addLocalesToYaml(raw, locales, roseyDir) {
+function addLocalesToYaml(raw, locales, localesDir) {
   const doc = parseConfig(raw);
   const root = doc.contents;
   if (root && !(0, import_yaml.isMap)(root)) throw new Error("expected top-level keys");
@@ -7468,7 +7469,7 @@ function addLocalesToYaml(raw, locales, roseyDir) {
   const entries = Object.fromEntries(
     missing.map((locale) => [
       `locales_${locale}`,
-      { path: `${roseyDir}/locales/${locale}.json` }
+      { path: path.posix.join(localesDir, `${locale}.json`) }
     ])
   );
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
@@ -7516,6 +7517,8 @@ function buildPostbuildBlock(answers) {
   const {
     buildDir,
     roseyDir,
+    localesDir,
+    baseFile,
     locales,
     useBuiltinWriteLocales,
     contentAtRoot,
@@ -7524,26 +7527,28 @@ function buildPostbuildBlock(answers) {
   } = answers;
   const langFlag = `--default-language ${defaultLanguage}`;
   const rootFlag = contentAtRoot ? "--default-language-at-root" : "";
+  const isStandardLayout = path2.posix.join(roseyDir, "locales") === path2.posix.normalize(localesDir) && path2.posix.join(roseyDir, "base.json") === path2.posix.normalize(baseFile);
+  const sourceFlag = isStandardLayout ? ` --source ${roseyDir}` : "";
   const lines = [];
   if (useBuiltinWriteLocales) {
     lines.push(`npx rosey generate --source ${buildDir}`);
     lines.push(
-      `npx rosey-cloudcannon-connector write-locales --source ${roseyDir} --dest ${buildDir} --locales ${locales.join(",")}`
+      `npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir} --locales ${locales.join(",")}`
     );
   } else {
     lines.push(`npx rosey generate --source ${buildDir}`);
     lines.push("");
     lines.push("# TODO: Replace with your custom locale generation script.");
     lines.push("# Your script should:");
-    lines.push(`#   1. Read ${roseyDir}/base.json for translation keys`);
+    lines.push(`#   1. Read ${baseFile} for translation keys`);
     lines.push(
-      `#   2. Create/update locale files at ${roseyDir}/locales/{code}.json`
+      `#   2. Create/update locale files at ${path2.posix.join(localesDir, "{code}.json")}`
     );
     lines.push(
       `#   3. Write a locale manifest object { "locales": [...] } to ${buildDir}/_rcc/locales.json`
     );
     lines.push(
-      `# npx rosey-cloudcannon-connector write-locales --source ${roseyDir} --dest ${buildDir}`
+      `# npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir}`
     );
   }
   if (!bundledFramework) {
@@ -7564,7 +7569,7 @@ function buildPostbuildBlock(answers) {
 // src/cli/init/detect.ts
 var import_yaml2 = __toESM(require_dist());
 import fs2 from "fs";
-import path2 from "path";
+import path3 from "path";
 
 // src/cc-config-files.ts
 var CC_CONFIG_FILES = [
@@ -7603,7 +7608,7 @@ function detectProject(cwd = process.cwd()) {
   let ccConfigFormat = null;
   let ccSource = null;
   for (const candidate of CC_CONFIG_FILES) {
-    const full = path2.join(cwd, candidate.file);
+    const full = path3.join(cwd, candidate.file);
     if (fileExists(full)) {
       ccConfigPath = full;
       ccConfigFormat = candidate.format;
@@ -7625,19 +7630,19 @@ function detectProject(cwd = process.cwd()) {
   }
   let buildDir = null;
   for (const dir of BUILD_DIR_CANDIDATES) {
-    if (dirExists(path2.join(cwd, dir))) {
+    if (dirExists(path3.join(cwd, dir))) {
       buildDir = dir;
       break;
     }
   }
   let packageManager = "npm";
   for (const lock of LOCK_FILES) {
-    if (fileExists(path2.join(cwd, lock.file))) {
+    if (fileExists(path3.join(cwd, lock.file))) {
       packageManager = lock.pm;
       break;
     }
   }
-  const pkgPath = path2.join(cwd, "package.json");
+  const pkgPath = path3.join(cwd, "package.json");
   const hasPackageJson = fileExists(pkgPath);
   let roseyInstalled = false;
   let rccInstalled = false;
@@ -7655,7 +7660,7 @@ function detectProject(cwd = process.cwd()) {
     } catch {
     }
   }
-  const postbuildPath = path2.join(cwd, ".cloudcannon", "postbuild");
+  const postbuildPath = path3.join(cwd, ".cloudcannon", "postbuild");
   const postbuildExists = fileExists(postbuildPath);
   let postbuildContent = null;
   if (postbuildExists) {
@@ -7664,7 +7669,7 @@ function detectProject(cwd = process.cwd()) {
     } catch {
     }
   }
-  const bookshopDetected = fileExists(path2.join(cwd, "bookshop.config.cjs")) || dirExists(path2.join(cwd, "_bookshop")) || dirExists(path2.join(cwd, "component-library", "bookshop"));
+  const bookshopDetected = fileExists(path3.join(cwd, "bookshop.config.cjs")) || dirExists(path3.join(cwd, "_bookshop")) || dirExists(path3.join(cwd, "component-library", "bookshop"));
   return {
     ccConfigPath,
     ccConfigFormat,
@@ -7683,7 +7688,7 @@ function detectProject(cwd = process.cwd()) {
 
 // src/install-client.ts
 import fs3 from "fs";
-import path3 from "path";
+import path4 from "path";
 var CLIENT_FILENAME = "client.mjs";
 async function installClient(options) {
   const { clientPath, dest } = options;
@@ -7708,9 +7713,9 @@ async function installClient(options) {
       `Could not read the client bundle at "${clientPath}". Reinstall rosey-cloudcannon-connector.`
     );
   }
-  const rccDir = path3.join(dest, "_rcc");
+  const rccDir = path4.join(dest, "_rcc");
   await fs3.promises.mkdir(rccDir, { recursive: true });
-  const outPath = path3.join(rccDir, CLIENT_FILENAME);
+  const outPath = path4.join(rccDir, CLIENT_FILENAME);
   await fs3.promises.copyFile(clientPath, outPath);
   console.log(`RCC: Wrote client \u2192 ${outPath}`);
   return outPath;
@@ -16626,7 +16631,7 @@ function normalizeSourceNode(s) {
 // src/rosey-config.ts
 var import_yaml3 = __toESM(require_dist());
 import fs4 from "fs";
-import path4 from "path";
+import path5 from "path";
 var CONFIG_FILES = ["rosey.yaml", "rosey.yml", "rosey.json"];
 function unquote(s) {
   return s.replace(/^(['"])([\s\S]*)\1$/, "$2");
@@ -16643,7 +16648,8 @@ function fromObject(c) {
     separator: text("separator"),
     defaultLanguage: text("default_language"),
     languages: Array.isArray(c.languages) ? c.languages : void 0,
-    localesDir: text("locales")
+    localesDir: text("locales"),
+    baseFile: text("base")
   });
 }
 function fromYaml(raw) {
@@ -16659,7 +16665,7 @@ function clean(c) {
 }
 function readConfigFile(cwd) {
   for (const file of CONFIG_FILES) {
-    const full = path4.join(cwd, file);
+    const full = path5.join(cwd, file);
     let raw;
     try {
       raw = fs4.readFileSync(full, "utf-8");
@@ -16672,7 +16678,7 @@ function readConfigFile(cwd) {
       return {};
     }
   }
-  if (fs4.existsSync(path4.join(cwd, "rosey.toml"))) {
+  if (fs4.existsSync(path5.join(cwd, "rosey.toml"))) {
     console.warn(
       "RCC: found rosey.toml, which this tool doesn't read. Use rosey.yml/.yaml/.json, or pass values via flags."
     );
@@ -16689,12 +16695,24 @@ function readEnv(env) {
     defaultLanguage: env.ROSEY_DEFAULT_LANGUAGE,
     // Rosey wants `[a, b]`; we also accept a bare comma list for convenience.
     languages: langs ? splitList(langs.replace(/^\[|\]$/g, "")) : void 0,
-    localesDir: env.ROSEY_LOCALES
+    localesDir: env.ROSEY_LOCALES,
+    baseFile: env.ROSEY_BASE
   });
 }
-function resolveRoseyDir(source, config) {
-  if (source) return source;
-  return config.localesDir ? path4.dirname(config.localesDir) : "rosey";
+function resolveRoseyPaths(source, config) {
+  if (source) {
+    return {
+      roseyDir: source,
+      localesDir: path5.posix.join(source, "locales"),
+      baseFile: path5.posix.join(source, "base.json")
+    };
+  }
+  const localesDir = config.localesDir ?? "rosey/locales";
+  return {
+    roseyDir: path5.dirname(localesDir),
+    localesDir,
+    baseFile: config.baseFile ?? "rosey/base.json"
+  };
 }
 function resolveRoseyConfig(cwd = process.cwd(), env = process.env) {
   return { ...readConfigFile(cwd), ...readEnv(env) };
@@ -16738,7 +16756,7 @@ function normalizeSource(s) {
 
 // src/translations.ts
 import fs6 from "fs";
-import path5 from "path";
+import path6 from "path";
 
 // src/locale-file.ts
 import fs5 from "fs";
@@ -16803,7 +16821,7 @@ ${reason}`);
   }
 }
 async function findLocaleFile(options) {
-  const dir = path5.join(options.roseyDir, "locales");
+  const dir = options.localesDir ?? path6.join(options.roseyDir, "locales");
   const name = `${options.locale}.json`.toLowerCase();
   const files = await fs6.promises.readdir(dir).catch(() => []);
   const match = files.find((file) => file.toLowerCase() === name);
@@ -16812,21 +16830,18 @@ async function findLocaleFile(options) {
       `No ${name} in ${dir}. Run write-locales with this locale first.`
     );
   }
-  return path5.join(dir, match);
+  return path6.join(dir, match);
 }
 function defaultTaskFile({ roseyDir, locale }) {
-  return path5.join(
+  return path6.join(
     roseyDir,
     ".rcc",
     `translation-task-${locale.toLowerCase()}.json`
   );
 }
-async function readPages(roseyDir) {
+async function readPages(baseFile) {
   try {
-    const raw = await fs6.promises.readFile(
-      path5.join(roseyDir, "base.json"),
-      "utf-8"
-    );
+    const raw = await fs6.promises.readFile(baseFile, "utf-8");
     const keys = JSON.parse(raw).keys;
     return Object.fromEntries(
       Object.entries(keys).map(([key, { pages }]) => [
@@ -16857,7 +16872,8 @@ function pickExamples(entries, count, separator) {
   return [...diverse, ...rest].slice(0, count);
 }
 async function prepareTranslations(options) {
-  const { roseyDir, examples = 5, separator = ":" } = options;
+  const { examples = 5, separator = ":" } = options;
+  const baseFile = options.baseFile ?? path6.join(options.roseyDir, "base.json");
   const localeFile = await findLocaleFile(options);
   const entries = await readJson(
     localeFile,
@@ -16865,7 +16881,7 @@ async function prepareTranslations(options) {
   );
   const task = {
     _meta: {
-      locale: path5.basename(localeFile, ".json"),
+      locale: path6.basename(localeFile, ".json"),
       source_file: localeFile,
       tone_examples: []
     },
@@ -16916,10 +16932,10 @@ async function prepareTranslations(options) {
   );
   if (hasWork) {
     taskFile = options.output ?? defaultTaskFile(options);
-    await fs6.promises.mkdir(path5.dirname(taskFile), { recursive: true });
+    await fs6.promises.mkdir(path6.dirname(taskFile), { recursive: true });
     await fs6.promises.writeFile(taskFile, JSON.stringify(task, null, 2));
   }
-  const pages = fieldKeys.length > 0 ? await readPages(roseyDir) : {};
+  const pages = fieldKeys.length > 0 ? await readPages(baseFile) : {};
   return {
     localeFile,
     taskFile,
@@ -17004,7 +17020,7 @@ async function mergeTranslations(options) {
     await writeLocaleFile(localeFile, entries);
     await fs6.promises.unlink(taskFile);
     if (!options.input) {
-      await fs6.promises.rmdir(path5.dirname(taskFile)).catch(() => {
+      await fs6.promises.rmdir(path6.dirname(taskFile)).catch(() => {
       });
     }
   }
@@ -17024,7 +17040,7 @@ export {
   prepareTranslations,
   removeSourceFromYaml,
   resolveRoseyConfig,
-  resolveRoseyDir,
   resolveRoseyKey,
+  resolveRoseyPaths,
   validateHtml
 };

@@ -8974,7 +8974,7 @@ async function writeLocales(options) {
     process.exit(1);
   }
   let locales = options.locales;
-  const baseJsonPath = import_node_path2.default.join(roseyDir, "base.json");
+  const baseJsonPath = options.baseFile ?? import_node_path2.default.join(roseyDir, "base.json");
   const baseJsonRaw = await import_node_fs3.default.promises.readFile(baseJsonPath, "utf-8").catch(() => {
     console.error(
       `RCC: Could not read ${baseJsonPath}. Run rosey generate first.`
@@ -8989,7 +8989,7 @@ async function writeLocales(options) {
       await import_node_fs3.default.promises.writeFile(file, html);
     }
   };
-  const localesDir = import_node_path2.default.join(roseyDir, "locales");
+  const localesDir = options.localesDir ?? `${roseyDir}/locales`;
   await import_node_fs3.default.promises.mkdir(localesDir, { recursive: true });
   if (!locales || locales.length === 0) {
     const files = await import_node_fs3.default.promises.readdir(localesDir);
@@ -9080,7 +9080,7 @@ async function writeLocales(options) {
   const manifestPath = import_node_path2.default.join(rccDir, "locales.json");
   await import_node_fs3.default.promises.writeFile(manifestPath, JSON.stringify(manifest));
   console.log(`RCC: Wrote locale manifest \u2192 ${manifestPath}`);
-  await validateDataConfig(locales, roseyDir);
+  await validateDataConfig(locales, localesDir);
 }
 async function readCCConfig() {
   for (const { file } of CC_CONFIG_FILES) {
@@ -9092,7 +9092,7 @@ async function readCCConfig() {
   }
   return null;
 }
-async function validateDataConfig(locales, roseyDir) {
+async function validateDataConfig(locales, localesDir) {
   const config = await readCCConfig();
   if (!config) return;
   const missing = [];
@@ -9107,7 +9107,7 @@ async function validateDataConfig(locales, roseyDir) {
       `RCC: Missing data_config entries in ${config.path}. Add:
 ` + missing.map(
         (l) => `  locales_${l}:
-    path: ${roseyDir}/locales/${l}.json`
+    path: ${import_node_path2.default.posix.join(localesDir, `${l}.json`)}`
       ).join("\n")
     );
   }

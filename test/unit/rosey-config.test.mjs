@@ -3,7 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { resolveRoseyConfig } from "../../dist/internals.mjs";
+import {
+	resolveRoseyConfig,
+	resolveRoseyPaths,
+} from "../../dist/internals.mjs";
 
 // resolveRoseyConfig merges the rosey config file with ROSEY_* env vars (env
 // wins). CLI flags are the top layer but are applied by the caller
@@ -111,4 +114,25 @@ test("a malformed config file falls back to {} (env still applies)", () => {
 test("no config and no env yields an empty object", () => {
 	const dir = scratch({});
 	assert.deepEqual(resolveRoseyConfig(dir, {}), {});
+});
+
+test("paths follow Rosey: --source, then each config value, then the default", () => {
+	const dir = scratch({ "rosey.yml": "locales: i18n/translations" });
+	const config = resolveRoseyConfig(dir, {});
+	assert.deepEqual(resolveRoseyPaths(undefined, config), {
+		roseyDir: "i18n",
+		localesDir: "i18n/translations",
+		baseFile: "rosey/base.json",
+	});
+	const env = { ROSEY_BASE: "i18n/base.json" };
+	assert.equal(
+		resolveRoseyPaths(undefined, resolveRoseyConfig(dir, env)).baseFile,
+		"i18n/base.json",
+	);
+	assert.deepEqual(resolveRoseyPaths("other", config), {
+		roseyDir: "other",
+		localesDir: "other/locales",
+		baseFile: "other/base.json",
+	});
+	assert.equal(resolveRoseyPaths(undefined, {}).localesDir, "rosey/locales");
 });

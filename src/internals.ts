@@ -8,7 +8,7 @@ export { detectProject } from "./cli/init/detect";
 export { addLocalesToYaml, removeSourceFromYaml } from "./cli/init/yaml-config";
 export { CLIENT_FILENAME, installClient } from "./install-client";
 export { normalizeSourceNode } from "./normalize-source-node";
-export { resolveRoseyConfig, resolveRoseyDir } from "./rosey-config";
+export { resolveRoseyConfig, resolveRoseyPaths } from "./rosey-config";
 export { resolveRoseyKey } from "./rosey-key";
 export {
 	collapseSerializerNoise,

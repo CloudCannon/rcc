@@ -51,6 +51,8 @@ export function buildPostbuildBlock(answers: WizardAnswers): string {
 	const {
 		buildDir,
 		roseyDir,
+		localesDir,
+		baseFile,
 		locales,
 		useBuiltinWriteLocales,
 		contentAtRoot,
@@ -60,27 +62,33 @@ export function buildPostbuildBlock(answers: WizardAnswers): string {
 	const langFlag = `--default-language ${defaultLanguage}`;
 	const rootFlag = contentAtRoot ? "--default-language-at-root" : "";
 
+	// `--source` can't express a custom layout, so leave that to the Rosey config.
+	const isStandardLayout =
+		path.posix.join(roseyDir, "locales") === path.posix.normalize(localesDir) &&
+		path.posix.join(roseyDir, "base.json") === path.posix.normalize(baseFile);
+	const sourceFlag = isStandardLayout ? ` --source ${roseyDir}` : "";
+
 	const lines: string[] = [];
 
 	if (useBuiltinWriteLocales) {
 		lines.push(`npx rosey generate --source ${buildDir}`);
 		lines.push(
-			`npx rosey-cloudcannon-connector write-locales --source ${roseyDir} --dest ${buildDir} --locales ${locales.join(",")}`,
+			`npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir} --locales ${locales.join(",")}`,
 		);
 	} else {
 		lines.push(`npx rosey generate --source ${buildDir}`);
 		lines.push("");
 		lines.push("# TODO: Replace with your custom locale generation script.");
 		lines.push("# Your script should:");
-		lines.push(`#   1. Read ${roseyDir}/base.json for translation keys`);
+		lines.push(`#   1. Read ${baseFile} for translation keys`);
 		lines.push(
-			`#   2. Create/update locale files at ${roseyDir}/locales/{code}.json`,
+			`#   2. Create/update locale files at ${path.posix.join(localesDir, "{code}.json")}`,
 		);
 		lines.push(
 			`#   3. Write a locale manifest object { "locales": [...] } to ${buildDir}/_rcc/locales.json`,
 		);
 		lines.push(
-			`# npx rosey-cloudcannon-connector write-locales --source ${roseyDir} --dest ${buildDir}`,
+			`# npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir}`,
 		);
 	}
 
@@ -226,7 +234,7 @@ function buildDataConfigJson(answers: WizardAnswers): Record<string, unknown> {
 	const obj: Record<string, unknown> = {};
 	for (const locale of answers.locales) {
 		obj[`locales_${locale}`] = {
-			path: `${answers.roseyDir}/locales/${locale}.json`,
+			path: path.posix.join(answers.localesDir, `${locale}.json`),
 		};
 	}
 	return obj;
@@ -251,7 +259,9 @@ function printManualLocales(answers: WizardAnswers): void {
 	console.log("   data_config:");
 	for (const locale of answers.locales) {
 		console.log(`     locales_${locale}:`);
-		console.log(`       path: ${answers.roseyDir}/locales/${locale}.json`);
+		console.log(
+			`       path: ${path.posix.join(answers.localesDir, `${locale}.json`)}`,
+		);
 	}
 }
 
@@ -269,7 +279,7 @@ export function updateCloudCannonConfig(
 		const newPath = path.join(process.cwd(), "cloudcannon.config.yml");
 		fs.writeFileSync(
 			newPath,
-			addLocalesToYaml("", answers.locales, answers.roseyDir),
+			addLocalesToYaml("", answers.locales, answers.localesDir),
 		);
 		console.log("✓  Created cloudcannon.config.yml");
 		return;
@@ -282,7 +292,7 @@ export function updateCloudCannonConfig(
 		updated = updateJsonConfig(raw, answers);
 	} else {
 		try {
-			updated = addLocalesToYaml(raw, answers.locales, answers.roseyDir);
+			updated = addLocalesToYaml(raw, answers.locales, answers.localesDir);
 		} catch (err) {
 			console.log(
 				`\n⚠  Cannot update ${path.basename(ctx.ccConfigPath)}: ${(err as Error).message}`,

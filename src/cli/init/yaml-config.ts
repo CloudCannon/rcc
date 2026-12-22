@@ -1,3 +1,4 @@
+import path from "node:path";
 import {
 	type Document,
 	isMap,
@@ -134,7 +135,7 @@ function contentEnd(node: unknown): number {
 export function addLocalesToYaml(
 	raw: string,
 	locales: string[],
-	roseyDir: string,
+	localesDir: string,
 ): string {
 	const doc = parseConfig(raw);
 	const root = doc.contents;
@@ -150,7 +151,7 @@ export function addLocalesToYaml(
 	const entries = Object.fromEntries(
 		missing.map((locale) => [
 			`locales_${locale}`,
-			{ path: `${roseyDir}/locales/${locale}.json` },
+			{ path: path.posix.join(localesDir, `${locale}.json`) },
 		]),
 	);
 	const eol = raw.includes("\r\n") ? "\r\n" : "\n";

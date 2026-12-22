@@ -57,6 +57,10 @@ copy, and Rosey builds from the old one.
   `data-rosey` element itself, so it looked for a different key from the one Rosey
   generated. It now resolves keys as Rosey does.
 - **Empty elements** no longer get a yellow outline in the locale view.
+- **`locales` and `base` in the Rosey config.** The commands and `init` only worked
+  with a folder named `locales` that had `base.json` beside it. They now use the
+  same paths as Rosey. If you pass `--base` to `rosey generate`, set `base` in the
+  config too.
 - **YAML in the Rosey config.** A comment after a list item, such as
   `- fr # French`, was read as part of the locale code.
 - **YAML in `init`:**

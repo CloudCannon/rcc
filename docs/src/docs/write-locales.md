@@ -23,7 +23,7 @@ npx rosey-cloudcannon-connector write-locales [options]
 
 | Flag | Description |
 | --- | --- |
-| `-s, --source <dir>` | Rosey directory containing `base.json` (default: the parent of the config's `locales` directory, else `rosey`) |
+| `-s, --source <dir>` | Directory with `base.json` and `locales/` (default: `base` and `locales` in your Rosey config, else `rosey`) |
 | `-l, --locales <codes>` | Comma-separated locale codes (e.g. `fr,de,es`); falls back to the config's `languages`, else auto-detects from existing files |
 | `-d, --dest <dir>` | Build output directory; writes a locale manifest to `{dest}/_rcc/locales.json` (default: the config's `source`) |
 | `--keep-unused` | Preserve locale keys that are no longer in `base.json` instead of removing them. Used when remapping translations onto new keys — see [Migrating from v1](/docs/migration-from-v1/) |
@@ -72,6 +72,8 @@ await writeLocales({
 | Option | Type | Description |
 | --- | --- | --- |
 | `roseyDir` | `string` | Rosey directory (default: `"rosey"`) |
+| `localesDir` | `string` | Locale files directory (default: `{roseyDir}/locales`) |
+| `baseFile` | `string` | Path to `base.json` (default: `{roseyDir}/base.json`) |
 | `locales` | `string[]` | Locale codes; auto-detected if omitted |
 | `dest` | `string` | **(required)** Build output directory |
 | `keepUnused` | `boolean` | Preserve keys not in `base.json` instead of deleting them (default: `false`) |

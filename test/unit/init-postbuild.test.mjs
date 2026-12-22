@@ -9,6 +9,8 @@ const answers = {
 	contentAtRoot: true,
 	buildDir: "dist",
 	roseyDir: "rosey",
+	localesDir: "rosey/locales",
+	baseFile: "rosey/base.json",
 	ccSource: null,
 	bundledFramework: null,
 };
@@ -24,3 +26,9 @@ for (const useBuiltinWriteLocales of [true, false]) {
 		assert.equal(lines[move - 1], "rm -rf ./_untranslated_site");
 	});
 }
+
+test("passes --source only when it matches where Rosey reads and writes", () => {
+	assert.match(buildPostbuildBlock(answers), /write-locales --source rosey /);
+	const custom = { ...answers, localesDir: "rosey/translations" };
+	assert.match(buildPostbuildBlock(custom), /write-locales --dest dist /);
+});

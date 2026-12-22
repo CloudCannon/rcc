@@ -19,6 +19,8 @@ export interface RoseyConfig {
 	languages?: string[];
 	/** Locale-files directory (Rosey `locales`). */
 	localesDir?: string;
+	/** Path to base.json (Rosey `base`). */
+	baseFile?: string;
 }
 
 // Rosey also searches rosey.toml, which would need a TOML parser.
@@ -45,6 +47,7 @@ function fromObject(c: Record<string, unknown>): RoseyConfig {
 		defaultLanguage: text("default_language"),
 		languages: Array.isArray(c.languages) ? c.languages : undefined,
 		localesDir: text("locales"),
+		baseFile: text("base"),
 	});
 }
 
@@ -103,16 +106,38 @@ function readEnv(env: NodeJS.ProcessEnv): RoseyConfig {
 		// Rosey wants `[a, b]`; we also accept a bare comma list for convenience.
 		languages: langs ? splitList(langs.replace(/^\[|\]$/g, "")) : undefined,
 		localesDir: env.ROSEY_LOCALES,
+		baseFile: env.ROSEY_BASE,
 	});
 }
 
-/** The directory holding base.json and locales/. An explicit `--source` wins. */
-export function resolveRoseyDir(
+export interface RoseyPaths {
+	/** Parent of the locales directory. Task files go in its `.rcc/`. */
+	roseyDir: string;
+	localesDir: string;
+	baseFile: string;
+}
+
+/**
+ * An explicit `--source` holds both base.json and locales/. Otherwise each path
+ * comes from its own config value, with Rosey's defaults.
+ */
+export function resolveRoseyPaths(
 	source: string | undefined,
 	config: RoseyConfig,
-): string {
-	if (source) return source;
-	return config.localesDir ? path.dirname(config.localesDir) : "rosey";
+): RoseyPaths {
+	if (source) {
+		return {
+			roseyDir: source,
+			localesDir: path.posix.join(source, "locales"),
+			baseFile: path.posix.join(source, "base.json"),
+		};
+	}
+	const localesDir = config.localesDir ?? "rosey/locales";
+	return {
+		roseyDir: path.dirname(localesDir),
+		localesDir,
+		baseFile: config.baseFile ?? "rosey/base.json",
+	};
 }
 
 /**

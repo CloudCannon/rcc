@@ -37,6 +37,10 @@ export interface TranslationTask {
 
 interface LocaleOptions {
 	roseyDir: string;
+	/** Defaults to `{roseyDir}/locales`. */
+	localesDir?: string;
+	/** Defaults to `{roseyDir}/base.json`. */
+	baseFile?: string;
 	locale: string;
 }
 
@@ -95,7 +99,7 @@ async function readJson<T>(file: string, hint: string): Promise<T> {
 
 /** Match the file name without regard to case, so `pt-BR` finds `pt-br.json`. */
 async function findLocaleFile(options: LocaleOptions): Promise<string> {
-	const dir = path.join(options.roseyDir, "locales");
+	const dir = options.localesDir ?? path.join(options.roseyDir, "locales");
 	const name = `${options.locale}.json`.toLowerCase();
 	const files = await fs.promises.readdir(dir).catch(() => []);
 	const match = files.find((file) => file.toLowerCase() === name);
@@ -116,12 +120,9 @@ function defaultTaskFile({ roseyDir, locale }: LocaleOptions): string {
 	);
 }
 
-async function readPages(roseyDir: string): Promise<Record<string, string[]>> {
+async function readPages(baseFile: string): Promise<Record<string, string[]>> {
 	try {
-		const raw = await fs.promises.readFile(
-			path.join(roseyDir, "base.json"),
-			"utf-8",
-		);
+		const raw = await fs.promises.readFile(baseFile, "utf-8");
 		const keys: Record<string, { pages?: Record<string, number> }> =
 			JSON.parse(raw).keys;
 		return Object.fromEntries(
@@ -171,7 +172,8 @@ function pickExamples(
 export async function prepareTranslations(
 	options: PrepareOptions,
 ): Promise<PrepareResult> {
-	const { roseyDir, examples = 5, separator = ":" } = options;
+	const { examples = 5, separator = ":" } = options;
+	const baseFile = options.baseFile ?? path.join(options.roseyDir, "base.json");
 	const localeFile = await findLocaleFile(options);
 	const entries = await readJson<LocaleEntries>(
 		localeFile,
@@ -239,7 +241,7 @@ export async function prepareTranslations(
 		await fs.promises.writeFile(taskFile, JSON.stringify(task, null, 2));
 	}
 
-	const pages = fieldKeys.length > 0 ? await readPages(roseyDir) : {};
+	const pages = fieldKeys.length > 0 ? await readPages(baseFile) : {};
 	return {
 		localeFile,
 		taskFile,

@@ -1,5 +1,4 @@
-import path from "node:path";
-import { resolveRoseyConfig } from "../../rosey-config";
+import { resolveRoseyConfig, resolveRoseyPaths } from "../../rosey-config";
 import {
 	buildPostbuildBlock,
 	hasRealSource,
@@ -19,6 +18,8 @@ export interface WizardAnswers {
 	contentAtRoot: boolean;
 	buildDir: string;
 	roseyDir: string;
+	localesDir: string;
+	baseFile: string;
 	ccSource: string | null;
 	bundledFramework: string | null;
 }
@@ -103,11 +104,9 @@ export async function run(argv: string[]): Promise<void> {
 	const ctx = detectProject();
 
 	// Rosey config (env over file) supplies prompt defaults below; CLI flags
-	// still win. roseyDir is derived from the config's `locales` directory.
+	// still win.
 	const rosey = resolveRoseyConfig();
-	const roseyDirDefault = rosey.localesDir
-		? path.dirname(rosey.localesDir)
-		: "rosey";
+	const paths = resolveRoseyPaths(flags.roseyDir, rosey);
 
 	if (rosey.source || rosey.languages || rosey.defaultLanguage) {
 		const bits = [
@@ -164,7 +163,7 @@ export async function run(argv: string[]): Promise<void> {
 			useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
 			contentAtRoot: flags.contentAtRoot ?? true,
 			buildDir: flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist",
-			roseyDir: flags.roseyDir ?? roseyDirDefault,
+			...paths,
 			ccSource: ctx.ccSource,
 			bundledFramework: ctx.bundledFramework,
 		};
@@ -255,10 +254,7 @@ export async function run(argv: string[]): Promise<void> {
 		flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist",
 	);
 
-	const roseyDir = await askText(
-		"Rosey source directory?",
-		flags.roseyDir ?? roseyDirDefault,
-	);
+	const roseyDir = await askText("Rosey source directory?", paths.roseyDir);
 
 	const answers: WizardAnswers = {
 		locales,
@@ -266,7 +262,9 @@ export async function run(argv: string[]): Promise<void> {
 		useBuiltinWriteLocales,
 		contentAtRoot,
 		buildDir,
-		roseyDir,
+		...(roseyDir === paths.roseyDir
+			? paths
+			: resolveRoseyPaths(roseyDir, rosey)),
 		ccSource: ctx.ccSource,
 		bundledFramework: ctx.bundledFramework,
 	};

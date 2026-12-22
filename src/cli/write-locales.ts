@@ -1,4 +1,4 @@
-import { resolveRoseyConfig, resolveRoseyDir } from "../rosey-config";
+import { resolveRoseyConfig, resolveRoseyPaths } from "../rosey-config";
 import { writeLocales } from "../write-locales";
 
 export async function run(argv: string[]): Promise<void> {
@@ -28,7 +28,7 @@ export async function run(argv: string[]): Promise<void> {
 					"Values fall back to ROSEY_* env vars, then a rosey.{yml,yaml,json} config\n" +
 					"file (CLI flags > env > config file), matching Rosey.\n\n" +
 					"Options:\n" +
-					"  -s, --source <dir>     Rosey directory (default: dir of the config's `locales`, else rosey)\n" +
+					"  -s, --source <dir>     Directory with base.json and locales/ (default: config `base` and `locales`, else rosey)\n" +
 					"  -l, --locales <codes>  Comma-separated locale codes (default: config `languages`, else auto-detect)\n" +
 					"  -d, --dest <dir>       Build output dir for the manifest (default: config `source`)\n" +
 					"  --keep-unused          Preserve locale keys not in base.json (useful during migration)\n" +
@@ -41,7 +41,6 @@ export async function run(argv: string[]): Promise<void> {
 	// env (ROSEY_*) overlaid on the rosey config file; CLI flags win over both.
 	const rosey = resolveRoseyConfig();
 
-	const roseyDir = resolveRoseyDir(source, rosey);
 	const resolvedLocales = locales ?? rosey.languages;
 	const resolvedDest = dest ?? rosey.source;
 
@@ -55,7 +54,7 @@ export async function run(argv: string[]): Promise<void> {
 	}
 
 	await writeLocales({
-		roseyDir,
+		...resolveRoseyPaths(source, rosey),
 		locales: resolvedLocales,
 		dest: resolvedDest,
 		keepUnused,

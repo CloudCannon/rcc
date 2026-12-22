@@ -7356,9 +7356,6 @@ var require_dist = __commonJS({
   }
 });
 
-// src/cli/init/index.ts
-var import_node_path4 = __toESM(require("path"));
-
 // src/rosey-config.ts
 var import_node_fs = __toESM(require("fs"));
 var import_node_path = __toESM(require("path"));
@@ -7379,7 +7376,8 @@ function fromObject(c) {
     separator: text("separator"),
     defaultLanguage: text("default_language"),
     languages: Array.isArray(c.languages) ? c.languages : void 0,
-    localesDir: text("locales")
+    localesDir: text("locales"),
+    baseFile: text("base")
   });
 }
 function fromYaml(raw) {
@@ -7425,12 +7423,24 @@ function readEnv(env) {
     defaultLanguage: env.ROSEY_DEFAULT_LANGUAGE,
     // Rosey wants `[a, b]`; we also accept a bare comma list for convenience.
     languages: langs ? splitList(langs.replace(/^\[|\]$/g, "")) : void 0,
-    localesDir: env.ROSEY_LOCALES
+    localesDir: env.ROSEY_LOCALES,
+    baseFile: env.ROSEY_BASE
   });
 }
-function resolveRoseyDir(source, config) {
-  if (source) return source;
-  return config.localesDir ? import_node_path.default.dirname(config.localesDir) : "rosey";
+function resolveRoseyPaths(source, config) {
+  if (source) {
+    return {
+      roseyDir: source,
+      localesDir: import_node_path.default.posix.join(source, "locales"),
+      baseFile: import_node_path.default.posix.join(source, "base.json")
+    };
+  }
+  const localesDir = config.localesDir ?? "rosey/locales";
+  return {
+    roseyDir: import_node_path.default.dirname(localesDir),
+    localesDir,
+    baseFile: config.baseFile ?? "rosey/base.json"
+  };
 }
 function resolveRoseyConfig(cwd = process.cwd(), env = process.env) {
   return { ...readConfigFile(cwd), ...readEnv(env) };
@@ -7439,9 +7449,10 @@ function resolveRoseyConfig(cwd = process.cwd(), env = process.env) {
 // src/cli/init/actions.ts
 var import_node_child_process = require("child_process");
 var import_node_fs2 = __toESM(require("fs"));
-var import_node_path2 = __toESM(require("path"));
+var import_node_path3 = __toESM(require("path"));
 
 // src/cli/init/yaml-config.ts
+var import_node_path2 = __toESM(require("path"));
 var import_yaml2 = __toESM(require_dist());
 function applyEdits(raw, edits) {
   let result = raw;
@@ -7530,7 +7541,7 @@ function contentEnd(node) {
   }
   return range(node)[1];
 }
-function addLocalesToYaml(raw, locales, roseyDir) {
+function addLocalesToYaml(raw, locales, localesDir) {
   const doc = parseConfig(raw);
   const root = doc.contents;
   if (root && !(0, import_yaml2.isMap)(root)) throw new Error("expected top-level keys");
@@ -7543,7 +7554,7 @@ function addLocalesToYaml(raw, locales, roseyDir) {
   const entries = Object.fromEntries(
     missing.map((locale) => [
       `locales_${locale}`,
-      { path: `${roseyDir}/locales/${locale}.json` }
+      { path: import_node_path2.default.posix.join(localesDir, `${locale}.json`) }
     ])
   );
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
@@ -7626,6 +7637,8 @@ function buildPostbuildBlock(answers) {
   const {
     buildDir,
     roseyDir,
+    localesDir,
+    baseFile,
     locales,
     useBuiltinWriteLocales,
     contentAtRoot,
@@ -7634,26 +7647,28 @@ function buildPostbuildBlock(answers) {
   } = answers;
   const langFlag = `--default-language ${defaultLanguage}`;
   const rootFlag = contentAtRoot ? "--default-language-at-root" : "";
+  const isStandardLayout = import_node_path3.default.posix.join(roseyDir, "locales") === import_node_path3.default.posix.normalize(localesDir) && import_node_path3.default.posix.join(roseyDir, "base.json") === import_node_path3.default.posix.normalize(baseFile);
+  const sourceFlag = isStandardLayout ? ` --source ${roseyDir}` : "";
   const lines = [];
   if (useBuiltinWriteLocales) {
     lines.push(`npx rosey generate --source ${buildDir}`);
     lines.push(
-      `npx rosey-cloudcannon-connector write-locales --source ${roseyDir} --dest ${buildDir} --locales ${locales.join(",")}`
+      `npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir} --locales ${locales.join(",")}`
     );
   } else {
     lines.push(`npx rosey generate --source ${buildDir}`);
     lines.push("");
     lines.push("# TODO: Replace with your custom locale generation script.");
     lines.push("# Your script should:");
-    lines.push(`#   1. Read ${roseyDir}/base.json for translation keys`);
+    lines.push(`#   1. Read ${baseFile} for translation keys`);
     lines.push(
-      `#   2. Create/update locale files at ${roseyDir}/locales/{code}.json`
+      `#   2. Create/update locale files at ${import_node_path3.default.posix.join(localesDir, "{code}.json")}`
     );
     lines.push(
       `#   3. Write a locale manifest object { "locales": [...] } to ${buildDir}/_rcc/locales.json`
     );
     lines.push(
-      `# npx rosey-cloudcannon-connector write-locales --source ${roseyDir} --dest ${buildDir}`
+      `# npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir}`
     );
   }
   if (!bundledFramework) {
@@ -7671,8 +7686,8 @@ function buildPostbuildBlock(answers) {
   return lines.join("\n");
 }
 function writePostbuild(ctx, answers) {
-  const dir = import_node_path2.default.join(process.cwd(), ".cloudcannon");
-  const filePath = import_node_path2.default.join(dir, "postbuild");
+  const dir = import_node_path3.default.join(process.cwd(), ".cloudcannon");
+  const filePath = import_node_path3.default.join(dir, "postbuild");
   const block = buildPostbuildBlock(answers);
   if (ctx.postbuildExists && ctx.postbuildContent != null) {
     const appended = `${ctx.postbuildContent.trimEnd()}
@@ -7753,7 +7768,7 @@ function removeSourceKey(ctx) {
   } catch (err) {
     console.log(
       `
-\u26A0  Cannot remove \`source\` from ${import_node_path2.default.basename(ctx.ccConfigPath)}: ${err.message}`
+\u26A0  Cannot remove \`source\` from ${import_node_path3.default.basename(ctx.ccConfigPath)}: ${err.message}`
     );
     console.log(
       `   Remove \`source: ${ctx.ccSource}\` manually and prepend "${source}/" to all collection, data, and file_config paths.`
@@ -7762,14 +7777,14 @@ function removeSourceKey(ctx) {
   }
   import_node_fs2.default.writeFileSync(ctx.ccConfigPath, updated);
   console.log(
-    `\u2713  Removed \`source: ${ctx.ccSource}\` and updated paths in ${import_node_path2.default.basename(ctx.ccConfigPath)}`
+    `\u2713  Removed \`source: ${ctx.ccSource}\` and updated paths in ${import_node_path3.default.basename(ctx.ccConfigPath)}`
   );
 }
 function buildDataConfigJson(answers) {
   const obj = {};
   for (const locale of answers.locales) {
     obj[`locales_${locale}`] = {
-      path: `${answers.roseyDir}/locales/${locale}.json`
+      path: import_node_path3.default.posix.join(answers.localesDir, `${locale}.json`)
     };
   }
   return obj;
@@ -7791,7 +7806,9 @@ function printManualLocales(answers) {
   console.log("   data_config:");
   for (const locale of answers.locales) {
     console.log(`     locales_${locale}:`);
-    console.log(`       path: ${answers.roseyDir}/locales/${locale}.json`);
+    console.log(
+      `       path: ${import_node_path3.default.posix.join(answers.localesDir, `${locale}.json`)}`
+    );
   }
 }
 function updateCloudCannonConfig(ctx, answers) {
@@ -7801,10 +7818,10 @@ function updateCloudCannonConfig(ctx, answers) {
     return;
   }
   if (!ctx.ccConfigPath) {
-    const newPath = import_node_path2.default.join(process.cwd(), "cloudcannon.config.yml");
+    const newPath = import_node_path3.default.join(process.cwd(), "cloudcannon.config.yml");
     import_node_fs2.default.writeFileSync(
       newPath,
-      addLocalesToYaml("", answers.locales, answers.roseyDir)
+      addLocalesToYaml("", answers.locales, answers.localesDir)
     );
     console.log("\u2713  Created cloudcannon.config.yml");
     return;
@@ -7815,11 +7832,11 @@ function updateCloudCannonConfig(ctx, answers) {
     updated = updateJsonConfig(raw, answers);
   } else {
     try {
-      updated = addLocalesToYaml(raw, answers.locales, answers.roseyDir);
+      updated = addLocalesToYaml(raw, answers.locales, answers.localesDir);
     } catch (err) {
       console.log(
         `
-\u26A0  Cannot update ${import_node_path2.default.basename(ctx.ccConfigPath)}: ${err.message}`
+\u26A0  Cannot update ${import_node_path3.default.basename(ctx.ccConfigPath)}: ${err.message}`
       );
       printManualLocales(answers);
       return;
@@ -7827,10 +7844,10 @@ function updateCloudCannonConfig(ctx, answers) {
   }
   if (updated !== raw) {
     import_node_fs2.default.writeFileSync(ctx.ccConfigPath, updated);
-    console.log(`\u2713  Updated ${import_node_path2.default.basename(ctx.ccConfigPath)}`);
+    console.log(`\u2713  Updated ${import_node_path3.default.basename(ctx.ccConfigPath)}`);
   } else {
     console.log(
-      `\u2713  ${import_node_path2.default.basename(ctx.ccConfigPath)} already has the required entries.`
+      `\u2713  ${import_node_path3.default.basename(ctx.ccConfigPath)} already has the required entries.`
     );
   }
 }
@@ -7896,7 +7913,7 @@ function printInstructions(answers, options) {
 
 // src/cli/init/detect.ts
 var import_node_fs3 = __toESM(require("fs"));
-var import_node_path3 = __toESM(require("path"));
+var import_node_path4 = __toESM(require("path"));
 var import_yaml3 = __toESM(require_dist());
 
 // src/cc-config-files.ts
@@ -7936,7 +7953,7 @@ function detectProject(cwd = process.cwd()) {
   let ccConfigFormat = null;
   let ccSource = null;
   for (const candidate of CC_CONFIG_FILES) {
-    const full = import_node_path3.default.join(cwd, candidate.file);
+    const full = import_node_path4.default.join(cwd, candidate.file);
     if (fileExists(full)) {
       ccConfigPath = full;
       ccConfigFormat = candidate.format;
@@ -7958,19 +7975,19 @@ function detectProject(cwd = process.cwd()) {
   }
   let buildDir = null;
   for (const dir of BUILD_DIR_CANDIDATES) {
-    if (dirExists(import_node_path3.default.join(cwd, dir))) {
+    if (dirExists(import_node_path4.default.join(cwd, dir))) {
       buildDir = dir;
       break;
     }
   }
   let packageManager = "npm";
   for (const lock of LOCK_FILES) {
-    if (fileExists(import_node_path3.default.join(cwd, lock.file))) {
+    if (fileExists(import_node_path4.default.join(cwd, lock.file))) {
       packageManager = lock.pm;
       break;
     }
   }
-  const pkgPath = import_node_path3.default.join(cwd, "package.json");
+  const pkgPath = import_node_path4.default.join(cwd, "package.json");
   const hasPackageJson = fileExists(pkgPath);
   let roseyInstalled = false;
   let rccInstalled = false;
@@ -7988,7 +8005,7 @@ function detectProject(cwd = process.cwd()) {
     } catch {
     }
   }
-  const postbuildPath = import_node_path3.default.join(cwd, ".cloudcannon", "postbuild");
+  const postbuildPath = import_node_path4.default.join(cwd, ".cloudcannon", "postbuild");
   const postbuildExists = fileExists(postbuildPath);
   let postbuildContent = null;
   if (postbuildExists) {
@@ -7997,7 +8014,7 @@ function detectProject(cwd = process.cwd()) {
     } catch {
     }
   }
-  const bookshopDetected = fileExists(import_node_path3.default.join(cwd, "bookshop.config.cjs")) || dirExists(import_node_path3.default.join(cwd, "_bookshop")) || dirExists(import_node_path3.default.join(cwd, "component-library", "bookshop"));
+  const bookshopDetected = fileExists(import_node_path4.default.join(cwd, "bookshop.config.cjs")) || dirExists(import_node_path4.default.join(cwd, "_bookshop")) || dirExists(import_node_path4.default.join(cwd, "component-library", "bookshop"));
   return {
     ccConfigPath,
     ccConfigFormat,
@@ -8111,7 +8128,7 @@ async function run(argv) {
   console.log("\nRosey + CloudCannon setup wizard\n");
   const ctx = detectProject();
   const rosey = resolveRoseyConfig();
-  const roseyDirDefault = rosey.localesDir ? import_node_path4.default.dirname(rosey.localesDir) : "rosey";
+  const paths = resolveRoseyPaths(flags.roseyDir, rosey);
   if (rosey.source || rosey.languages || rosey.defaultLanguage) {
     const bits = [
       rosey.source && `source=${rosey.source}`,
@@ -8156,7 +8173,7 @@ async function run(argv) {
       useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
       contentAtRoot: flags.contentAtRoot ?? true,
       buildDir: flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist",
-      roseyDir: flags.roseyDir ?? roseyDirDefault,
+      ...paths,
       ccSource: ctx.ccSource,
       bundledFramework: ctx.bundledFramework
     };
@@ -8231,17 +8248,14 @@ async function run(argv) {
     "Build output directory?",
     flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist"
   );
-  const roseyDir = await askText(
-    "Rosey source directory?",
-    flags.roseyDir ?? roseyDirDefault
-  );
+  const roseyDir = await askText("Rosey source directory?", paths.roseyDir);
   const answers = {
     locales,
     defaultLanguage,
     useBuiltinWriteLocales,
     contentAtRoot,
     buildDir,
-    roseyDir,
+    ...roseyDir === paths.roseyDir ? paths : resolveRoseyPaths(roseyDir, rosey),
     ccSource: ctx.ccSource,
     bundledFramework: ctx.bundledFramework
   };
@@ -17325,7 +17339,7 @@ ${reason}`);
   }
 }
 async function findLocaleFile(options) {
-  const dir = import_node_path7.default.join(options.roseyDir, "locales");
+  const dir = options.localesDir ?? import_node_path7.default.join(options.roseyDir, "locales");
   const name = `${options.locale}.json`.toLowerCase();
   const files = await import_node_fs6.default.promises.readdir(dir).catch(() => []);
   const match = files.find((file) => file.toLowerCase() === name);
@@ -17343,12 +17357,9 @@ function defaultTaskFile({ roseyDir, locale }) {
     `translation-task-${locale.toLowerCase()}.json`
   );
 }
-async function readPages(roseyDir) {
+async function readPages(baseFile) {
   try {
-    const raw = await import_node_fs6.default.promises.readFile(
-      import_node_path7.default.join(roseyDir, "base.json"),
-      "utf-8"
-    );
+    const raw = await import_node_fs6.default.promises.readFile(baseFile, "utf-8");
     const keys = JSON.parse(raw).keys;
     return Object.fromEntries(
       Object.entries(keys).map(([key, { pages }]) => [
@@ -17379,7 +17390,8 @@ function pickExamples(entries, count, separator) {
   return [...diverse, ...rest].slice(0, count);
 }
 async function prepareTranslations(options) {
-  const { roseyDir, examples = 5, separator = ":" } = options;
+  const { examples = 5, separator = ":" } = options;
+  const baseFile = options.baseFile ?? import_node_path7.default.join(options.roseyDir, "base.json");
   const localeFile = await findLocaleFile(options);
   const entries = await readJson(
     localeFile,
@@ -17441,7 +17453,7 @@ async function prepareTranslations(options) {
     await import_node_fs6.default.promises.mkdir(import_node_path7.default.dirname(taskFile), { recursive: true });
     await import_node_fs6.default.promises.writeFile(taskFile, JSON.stringify(task, null, 2));
   }
-  const pages = fieldKeys.length > 0 ? await readPages(roseyDir) : {};
+  const pages = fieldKeys.length > 0 ? await readPages(baseFile) : {};
   return {
     localeFile,
     taskFile,
@@ -17541,7 +17553,7 @@ task file. Entries with no "value" are left for next time.
 
 Options:
   -l, --locale <code>    Locale to merge (required)
-  -s, --source <dir>     Rosey directory (default: dir of the config's \`locales\`, else rosey)
+  -s, --source <dir>     Directory with base.json and locales/ (default: config \`base\` and \`locales\`, else rosey)
   -i, --input <path>     Task file (default: <source>/.rcc/translation-task-<code>.json)
   --dry-run              Print the result without changing any file
   -h, --help             Show this help message
@@ -17564,7 +17576,7 @@ async function run3(argv) {
   if (!flags.locale) throw new Error("--locale is required.");
   const dryRun = flags["dry-run"] ?? false;
   const result = await mergeTranslations({
-    roseyDir: resolveRoseyDir(flags.source, resolveRoseyConfig()),
+    ...resolveRoseyPaths(flags.source, resolveRoseyConfig()),
     locale: flags.locale,
     input: flags.input,
     dryRun
@@ -17627,7 +17639,7 @@ Fill in each "value" there, then run merge-translations.
 
 Options:
   -l, --locale <code>    Locale to prepare (required)
-  -s, --source <dir>     Rosey directory (default: dir of the config's \`locales\`, else rosey)
+  -s, --source <dir>     Directory with base.json and locales/ (default: config \`base\` and \`locales\`, else rosey)
   -o, --output <path>    Task file (default: <source>/.rcc/translation-task-<code>.json)
   -e, --examples <n>     Existing translations to include as tone examples (default: 5)
   -h, --help             Show this help message
@@ -17657,7 +17669,7 @@ async function run4(argv) {
   }
   const config = resolveRoseyConfig();
   const { task, taskFile, ...result } = await prepareTranslations({
-    roseyDir: resolveRoseyDir(flags.source, config),
+    ...resolveRoseyPaths(flags.source, config),
     locale: flags.locale,
     output: flags.output,
     examples,
@@ -17875,7 +17887,7 @@ async function writeLocales(options) {
     process.exit(1);
   }
   let locales = options.locales;
-  const baseJsonPath = import_node_path9.default.join(roseyDir, "base.json");
+  const baseJsonPath = options.baseFile ?? import_node_path9.default.join(roseyDir, "base.json");
   const baseJsonRaw = await import_node_fs8.default.promises.readFile(baseJsonPath, "utf-8").catch(() => {
     console.error(
       `RCC: Could not read ${baseJsonPath}. Run rosey generate first.`
@@ -17890,7 +17902,7 @@ async function writeLocales(options) {
       await import_node_fs8.default.promises.writeFile(file, html);
     }
   };
-  const localesDir = import_node_path9.default.join(roseyDir, "locales");
+  const localesDir = options.localesDir ?? `${roseyDir}/locales`;
   await import_node_fs8.default.promises.mkdir(localesDir, { recursive: true });
   if (!locales || locales.length === 0) {
     const files = await import_node_fs8.default.promises.readdir(localesDir);
@@ -17981,7 +17993,7 @@ async function writeLocales(options) {
   const manifestPath = import_node_path9.default.join(rccDir, "locales.json");
   await import_node_fs8.default.promises.writeFile(manifestPath, JSON.stringify(manifest));
   console.log(`RCC: Wrote locale manifest \u2192 ${manifestPath}`);
-  await validateDataConfig(locales, roseyDir);
+  await validateDataConfig(locales, localesDir);
 }
 async function readCCConfig() {
   for (const { file } of CC_CONFIG_FILES) {
@@ -17993,7 +18005,7 @@ async function readCCConfig() {
   }
   return null;
 }
-async function validateDataConfig(locales, roseyDir) {
+async function validateDataConfig(locales, localesDir) {
   const config = await readCCConfig();
   if (!config) return;
   const missing = [];
@@ -18008,7 +18020,7 @@ async function validateDataConfig(locales, roseyDir) {
       `RCC: Missing data_config entries in ${config.path}. Add:
 ` + missing.map(
         (l) => `  locales_${l}:
-    path: ${roseyDir}/locales/${l}.json`
+    path: ${import_node_path9.default.posix.join(localesDir, `${l}.json`)}`
       ).join("\n")
     );
   }
@@ -18032,13 +18044,12 @@ async function run5(argv) {
       keepUnused = true;
     } else if (arg === "--help" || arg === "-h") {
       console.log(
-        "Usage: rosey-cloudcannon-connector write-locales [options]\n\nValues fall back to ROSEY_* env vars, then a rosey.{yml,yaml,json} config\nfile (CLI flags > env > config file), matching Rosey.\n\nOptions:\n  -s, --source <dir>     Rosey directory (default: dir of the config's `locales`, else rosey)\n  -l, --locales <codes>  Comma-separated locale codes (default: config `languages`, else auto-detect)\n  -d, --dest <dir>       Build output dir for the manifest (default: config `source`)\n  --keep-unused          Preserve locale keys not in base.json (useful during migration)\n  -h, --help             Show this help message\n"
+        "Usage: rosey-cloudcannon-connector write-locales [options]\n\nValues fall back to ROSEY_* env vars, then a rosey.{yml,yaml,json} config\nfile (CLI flags > env > config file), matching Rosey.\n\nOptions:\n  -s, --source <dir>     Directory with base.json and locales/ (default: config `base` and `locales`, else rosey)\n  -l, --locales <codes>  Comma-separated locale codes (default: config `languages`, else auto-detect)\n  -d, --dest <dir>       Build output dir for the manifest (default: config `source`)\n  --keep-unused          Preserve locale keys not in base.json (useful during migration)\n  -h, --help             Show this help message\n"
       );
       process.exit(0);
     }
   }
   const rosey = resolveRoseyConfig();
-  const roseyDir = resolveRoseyDir(source, rosey);
   const resolvedLocales = locales ?? rosey.languages;
   const resolvedDest = dest ?? rosey.source;
   if (!resolvedDest) {
@@ -18048,7 +18059,7 @@ async function run5(argv) {
     process.exit(1);
   }
   await writeLocales({
-    roseyDir,
+    ...resolveRoseyPaths(source, rosey),
     locales: resolvedLocales,
     dest: resolvedDest,
     keepUnused,

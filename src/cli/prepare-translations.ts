@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { resolveRoseyConfig, resolveRoseyDir } from "../rosey-config";
+import { resolveRoseyConfig, resolveRoseyPaths } from "../rosey-config";
 import { prepareTranslations } from "../translations";
 
 const HELP = `Usage: rosey-cloudcannon-connector prepare-translations --locale <code> [options]
@@ -9,7 +9,7 @@ Fill in each "value" there, then run merge-translations.
 
 Options:
   -l, --locale <code>    Locale to prepare (required)
-  -s, --source <dir>     Rosey directory (default: dir of the config's \`locales\`, else rosey)
+  -s, --source <dir>     Directory with base.json and locales/ (default: config \`base\` and \`locales\`, else rosey)
   -o, --output <path>    Task file (default: <source>/.rcc/translation-task-<code>.json)
   -e, --examples <n>     Existing translations to include as tone examples (default: 5)
   -h, --help             Show this help message
@@ -42,7 +42,7 @@ export async function run(argv: string[]): Promise<void> {
 
 	const config = resolveRoseyConfig();
 	const { task, taskFile, ...result } = await prepareTranslations({
-		roseyDir: resolveRoseyDir(flags.source, config),
+		...resolveRoseyPaths(flags.source, config),
 		locale: flags.locale,
 		output: flags.output,
 		examples,

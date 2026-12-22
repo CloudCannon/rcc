@@ -30,7 +30,7 @@ Run them after a build, so the locale file matches the site's current text.
 | Flag | Description |
 | --- | --- |
 | `-l, --locale <code>` | **(required)** Locale to prepare |
-| `-s, --source <dir>` | Rosey directory (default: the parent of the config's `locales` directory, else `rosey`) |
+| `-s, --source <dir>` | Directory with `base.json` and `locales/` (default: `base` and `locales` in your Rosey config, else `rosey`) |
 | `-o, --output <path>` | Task file (default: `{source}/.rcc/translation-task-{code}.json`) |
 | `-e, --examples <n>` | How many existing translations to include as tone examples (default: 5) |
 | `-h, --help` | Show help |
@@ -83,7 +83,7 @@ To leave an entry for later, leave out its `value`. It's offered again next time
 | Flag | Description |
 | --- | --- |
 | `-l, --locale <code>` | **(required)** Locale to merge |
-| `-s, --source <dir>` | Rosey directory (default: the parent of the config's `locales` directory, else `rosey`) |
+| `-s, --source <dir>` | Directory with `base.json` and `locales/` (default: `base` and `locales` in your Rosey config, else `rosey`) |
 | `-i, --input <path>` | Task file (default: `{source}/.rcc/translation-task-{code}.json`). Pass it if you used `--output` |
 | `--dry-run` | Print the result without changing any file |
 | `-h, --help` | Show help |

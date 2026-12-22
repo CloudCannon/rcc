@@ -22,6 +22,8 @@ interface WizardAnswers {
     contentAtRoot: boolean;
     buildDir: string;
     roseyDir: string;
+    localesDir: string;
+    baseFile: string;
     ccSource: string | null;
     bundledFramework: string | null;
 }
@@ -31,7 +33,7 @@ declare function buildPostbuildBlock(answers: WizardAnswers): string;
 /** Remove the top-level `source` and prepend it to every path that was relative to it. */
 declare function removeSourceFromYaml(raw: string, source: string): string;
 /** Add a `locales_<code>` entry to `data_config` for each locale without one. */
-declare function addLocalesToYaml(raw: string, locales: string[], roseyDir: string): string;
+declare function addLocalesToYaml(raw: string, locales: string[], localesDir: string): string;
 
 declare const CLIENT_FILENAME = "client.mjs";
 interface InstallClientOptions {
@@ -67,9 +69,20 @@ interface RoseyConfig {
     languages?: string[];
     /** Locale-files directory (Rosey `locales`). */
     localesDir?: string;
+    /** Path to base.json (Rosey `base`). */
+    baseFile?: string;
 }
-/** The directory holding base.json and locales/. An explicit `--source` wins. */
-declare function resolveRoseyDir(source: string | undefined, config: RoseyConfig): string;
+interface RoseyPaths {
+    /** Parent of the locales directory. Task files go in its `.rcc/`. */
+    roseyDir: string;
+    localesDir: string;
+    baseFile: string;
+}
+/**
+ * An explicit `--source` holds both base.json and locales/. Otherwise each path
+ * comes from its own config value, with Rosey's defaults.
+ */
+declare function resolveRoseyPaths(source: string | undefined, config: RoseyConfig): RoseyPaths;
 /**
  * Resolve config from file then env (env wins), matching Rosey's precedence.
  * CLI flags sit above this, applied by each caller (`flag ?? resolved.value`).
@@ -198,6 +211,10 @@ interface TranslationTask {
 }
 interface LocaleOptions {
     roseyDir: string;
+    /** Defaults to `{roseyDir}/locales`. */
+    localesDir?: string;
+    /** Defaults to `{roseyDir}/base.json`. */
+    baseFile?: string;
     locale: string;
 }
 interface PrepareOptions extends LocaleOptions {
@@ -253,4 +270,4 @@ declare function mergeTranslations(options: MergeOptions): Promise<MergeResult>;
 /** Describe where a translation's tags, links or image sources differ from its source. */
 declare function validateHtml(original: string, translated: string): string[];
 
-export { CLIENT_FILENAME, addLocalesToYaml, buildPostbuildBlock, collapseSerializerNoise, detectProject, installClient, mergeTranslations, normalizeSource, normalizeSourceNode, padBlockBoundaries, prepareTranslations, removeSourceFromYaml, resolveRoseyConfig, resolveRoseyDir, resolveRoseyKey, validateHtml };
+export { CLIENT_FILENAME, addLocalesToYaml, buildPostbuildBlock, collapseSerializerNoise, detectProject, installClient, mergeTranslations, normalizeSource, normalizeSourceNode, padBlockBoundaries, prepareTranslations, removeSourceFromYaml, resolveRoseyConfig, resolveRoseyKey, resolveRoseyPaths, validateHtml };

@@ -8,6 +8,10 @@ import type { LocaleEntry } from "./types";
 
 export interface WriteLocalesOptions {
 	roseyDir?: string;
+	/** Defaults to `{roseyDir}/locales`. */
+	localesDir?: string;
+	/** Defaults to `{roseyDir}/base.json`. */
+	baseFile?: string;
 	locales?: string[];
 	/** Build output directory. Writes a locale manifest to {dest}/_rcc/locales.json for runtime locale discovery. */
 	dest: string;
@@ -110,7 +114,7 @@ export async function writeLocales(
 	}
 	let locales = options.locales;
 
-	const baseJsonPath = path.join(roseyDir, "base.json");
+	const baseJsonPath = options.baseFile ?? path.join(roseyDir, "base.json");
 	const baseJsonRaw = await fs.promises
 		.readFile(baseJsonPath, "utf-8")
 		.catch(() => {
@@ -130,7 +134,7 @@ export async function writeLocales(
 		}
 	};
 
-	const localesDir = path.join(roseyDir, "locales");
+	const localesDir = options.localesDir ?? `${roseyDir}/locales`;
 	await fs.promises.mkdir(localesDir, { recursive: true });
 
 	if (!locales || locales.length === 0) {
@@ -247,7 +251,7 @@ export async function writeLocales(
 	await fs.promises.writeFile(manifestPath, JSON.stringify(manifest));
 	console.log(`RCC: Wrote locale manifest → ${manifestPath}`);
 
-	await validateDataConfig(locales, roseyDir);
+	await validateDataConfig(locales, localesDir);
 }
 
 // ---------------------------------------------------------------------------
@@ -275,7 +279,7 @@ async function readCCConfig(): Promise<CCConfigResult | null> {
 
 async function validateDataConfig(
 	locales: string[],
-	roseyDir: string,
+	localesDir: string,
 ): Promise<void> {
 	const config = await readCCConfig();
 	if (!config) return;
@@ -295,7 +299,8 @@ async function validateDataConfig(
 			`RCC: Missing data_config entries in ${config.path}. Add:\n` +
 				missing
 					.map(
-						(l) => `  locales_${l}:\n    path: ${roseyDir}/locales/${l}.json`,
+						(l) =>
+							`  locales_${l}:\n    path: ${path.posix.join(localesDir, `${l}.json`)}`,
 					)
 					.join("\n"),
 		);

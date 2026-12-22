@@ -8940,7 +8940,7 @@ async function writeLocales(options) {
     process.exit(1);
   }
   let locales = options.locales;
-  const baseJsonPath = path2.join(roseyDir, "base.json");
+  const baseJsonPath = options.baseFile ?? path2.join(roseyDir, "base.json");
   const baseJsonRaw = await fs3.promises.readFile(baseJsonPath, "utf-8").catch(() => {
     console.error(
       `RCC: Could not read ${baseJsonPath}. Run rosey generate first.`
@@ -8955,7 +8955,7 @@ async function writeLocales(options) {
       await fs3.promises.writeFile(file, html);
     }
   };
-  const localesDir = path2.join(roseyDir, "locales");
+  const localesDir = options.localesDir ?? `${roseyDir}/locales`;
   await fs3.promises.mkdir(localesDir, { recursive: true });
   if (!locales || locales.length === 0) {
     const files = await fs3.promises.readdir(localesDir);
@@ -9046,7 +9046,7 @@ async function writeLocales(options) {
   const manifestPath = path2.join(rccDir, "locales.json");
   await fs3.promises.writeFile(manifestPath, JSON.stringify(manifest));
   console.log(`RCC: Wrote locale manifest \u2192 ${manifestPath}`);
-  await validateDataConfig(locales, roseyDir);
+  await validateDataConfig(locales, localesDir);
 }
 async function readCCConfig() {
   for (const { file } of CC_CONFIG_FILES) {
@@ -9058,7 +9058,7 @@ async function readCCConfig() {
   }
   return null;
 }
-async function validateDataConfig(locales, roseyDir) {
+async function validateDataConfig(locales, localesDir) {
   const config = await readCCConfig();
   if (!config) return;
   const missing = [];
@@ -9073,7 +9073,7 @@ async function validateDataConfig(locales, roseyDir) {
       `RCC: Missing data_config entries in ${config.path}. Add:
 ` + missing.map(
         (l) => `  locales_${l}:
-    path: ${roseyDir}/locales/${l}.json`
+    path: ${path2.posix.join(localesDir, `${l}.json`)}`
       ).join("\n")
     );
   }

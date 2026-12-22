@@ -10,7 +10,7 @@ import {
 } from "../../dist/internals.mjs";
 
 const add = (yaml, locales = ["fr"]) =>
-	addLocalesToYaml(yaml, locales, "rosey");
+	addLocalesToYaml(yaml, locales, "rosey/locales");
 
 const FR = "  locales_fr:\n    path: rosey/locales/fr.json\n";
 
