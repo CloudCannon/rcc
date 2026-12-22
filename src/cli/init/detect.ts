@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { parseDocument } from "yaml";
 import { CC_CONFIG_FILES } from "../../cc-config-files";
 
 export interface ProjectContext {
@@ -70,8 +71,8 @@ export function detectProject(cwd: string = process.cwd()): ProjectContext {
 				const parsed = JSON.parse(raw);
 				if (typeof parsed.source === "string") ccSource = parsed.source;
 			} else if (ccConfigFormat === "yml" || ccConfigFormat === "yaml") {
-				const match = /^source:\s*['"]?([^'"#\n]+)['"]?\s*$/m.exec(raw);
-				if (match) ccSource = match[1].trim();
+				const source = parseDocument(raw).get("source");
+				if (typeof source === "string") ccSource = source;
 			}
 		} catch {
 			// unreadable config — leave ccSource as null

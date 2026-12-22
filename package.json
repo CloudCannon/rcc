@@ -56,7 +56,8 @@
 		"@types/node": "^25.3.0",
 		"parse5": "^8.1.1",
 		"tsup": "^8.0.0",
-		"typescript": "^5.0.0"
+		"typescript": "^5.0.0",
+		"yaml": "^2.9.1"
 	},
 	"license": "MIT",
 	"sideEffects": true,

@@ -28,6 +28,11 @@ interface WizardAnswers {
 
 declare function buildPostbuildBlock(answers: WizardAnswers): string;
 
+/** Remove the top-level `source` and prepend it to every path that was relative to it. */
+declare function removeSourceFromYaml(raw: string, source: string): string;
+/** Add a `locales_<code>` entry to `data_config` for each locale without one. */
+declare function addLocalesToYaml(raw: string, locales: string[], roseyDir: string): string;
+
 declare const CLIENT_FILENAME = "client.mjs";
 interface InstallClientOptions {
     /** The package's dist/index.mjs. Resolved by the caller, not here. */
@@ -248,4 +253,4 @@ declare function mergeTranslations(options: MergeOptions): Promise<MergeResult>;
 /** Describe where a translation's tags, links or image sources differ from its source. */
 declare function validateHtml(original: string, translated: string): string[];
 
-export { CLIENT_FILENAME, buildPostbuildBlock, collapseSerializerNoise, detectProject, installClient, mergeTranslations, normalizeSource, normalizeSourceNode, padBlockBoundaries, prepareTranslations, resolveRoseyConfig, resolveRoseyDir, resolveRoseyKey, validateHtml };
+export { CLIENT_FILENAME, addLocalesToYaml, buildPostbuildBlock, collapseSerializerNoise, detectProject, installClient, mergeTranslations, normalizeSource, normalizeSourceNode, padBlockBoundaries, prepareTranslations, removeSourceFromYaml, resolveRoseyConfig, resolveRoseyDir, resolveRoseyKey, validateHtml };

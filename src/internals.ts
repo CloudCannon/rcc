@@ -5,6 +5,7 @@
 // node without a DOM shim. Not part of the public API — test-only.
 export { buildPostbuildBlock } from "./cli/init/actions";
 export { detectProject } from "./cli/init/detect";
+export { addLocalesToYaml, removeSourceFromYaml } from "./cli/init/yaml-config";
 export { CLIENT_FILENAME, installClient } from "./install-client";
 export { normalizeSourceNode } from "./normalize-source-node";
 export { resolveRoseyConfig, resolveRoseyDir } from "./rosey-config";

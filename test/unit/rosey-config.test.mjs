@@ -6,10 +6,9 @@ import { test } from "node:test";
 import { resolveRoseyConfig } from "../../dist/internals.mjs";
 
 // resolveRoseyConfig merges the rosey config file with ROSEY_* env vars (env
-// wins), backed by a hand-rolled YAML scanner (src/rosey-config.ts) where a
-// regression would hide. CLI flags are the top layer but are applied by the
-// caller (src/cli/write-locales.ts), not here. cwd + env are injectable, so each
-// case runs against a scratch dir and an explicit env object.
+// wins). CLI flags are the top layer but are applied by the caller
+// (src/cli/write-locales.ts), not here. cwd + env are injectable, so each case
+// runs against a scratch dir and an explicit env object.
 
 /** Write `files` into a fresh tmp dir and return its path. */
 function scratch(files) {
@@ -43,6 +42,20 @@ test("block list terminates at the next top-level key", () => {
 	const c = resolveRoseyConfig(dir, {});
 	assert.deepEqual(c.languages, ["fr", "ar"]);
 	assert.equal(c.source, "dist");
+});
+
+test("block list items drop comments and quotes", () => {
+	const dir = scratch({
+		"rosey.yml": 'languages:\n  - fr # French\n  - "de"\n',
+	});
+	assert.deepEqual(resolveRoseyConfig(dir, {}).languages, ["fr", "de"]);
+});
+
+test("codes YAML could read as another type stay text", () => {
+	const dir = scratch({ "rosey.yml": "languages: [no, 419]\nseparator: 1" });
+	const c = resolveRoseyConfig(dir, {});
+	assert.deepEqual(c.languages, ["no", "419"]);
+	assert.equal(c.separator, "1");
 });
 
 test("a quoted scalar keeps a literal # (not treated as a comment)", () => {

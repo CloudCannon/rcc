@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { parse } from "yaml";
 
 /**
  * Rosey config values, camelCased from Rosey's snake_case keys. Note the
@@ -20,9 +21,7 @@ export interface RoseyConfig {
 	localesDir?: string;
 }
 
-// Rosey searches rosey.{toml,yaml,yml,json}. We skip .toml deliberately to stay
-// dependency-free (no TOML parser); .json is built-in and .yaml/.yml are read
-// with a minimal top-level scanner — see the note in readConfigFile.
+// Rosey also searches rosey.toml, which would need a TOML parser.
 const CONFIG_FILES = ["rosey.yaml", "rosey.yml", "rosey.json"] as const;
 
 function unquote(s: string): string {
@@ -36,65 +35,26 @@ function splitList(inner: string): string[] {
 		.filter(Boolean);
 }
 
-/** Read a single top-level `key: value` scalar. Flat top-level only. */
-function yamlScalar(raw: string, key: string): string | undefined {
-	const m = new RegExp(`^${key}:[ \\t]+(.+?)[ \\t]*$`, "m").exec(raw);
-	if (!m) return undefined;
-	let v = m[1].trim();
-	if (!/^['"]/.test(v)) v = v.replace(/\s+#.*$/, "").trim(); // strip line comment
-	v = unquote(v);
-	return v || undefined;
-}
-
-/** Read a top-level list, supporting flow (`key: [a, b]`) and block (`- a`). */
-function yamlList(raw: string, key: string): string[] | undefined {
-	const flow = new RegExp(`^${key}:[ \\t]*\\[([^\\]]*)\\]`, "m").exec(raw);
-	if (flow) {
-		const items = splitList(flow[1]);
-		return items.length ? items : undefined;
-	}
-
-	const block = new RegExp(`^${key}:[ \\t]*(?:#.*)?$`, "m").exec(raw);
-	if (!block) return undefined;
-
-	const rest = raw.slice(block.index + block[0].length).replace(/^\n/, "");
-	const items: string[] = [];
-	for (const line of rest.split("\n")) {
-		if (/^[ \t]*$/.test(line)) continue; // blank
-		const item = /^[ \t]+-[ \t]*(.+?)[ \t]*$/.exec(line);
-		if (item) {
-			items.push(unquote(item[1]));
-			continue;
-		}
-		if (/^[ \t]/.test(line)) continue; // some other nested line — ignore
-		break; // dedent to the next top-level key — list is done
-	}
-	return items.length ? items : undefined;
+function fromObject(c: Record<string, unknown>): RoseyConfig {
+	const text = (key: string) => c[key] as string | undefined;
+	return clean({
+		source: text("source"),
+		dest: text("dest"),
+		tag: text("tag"),
+		separator: text("separator"),
+		defaultLanguage: text("default_language"),
+		languages: Array.isArray(c.languages) ? c.languages : undefined,
+		localesDir: text("locales"),
+	});
 }
 
 function fromYaml(raw: string): RoseyConfig {
-	return clean({
-		source: yamlScalar(raw, "source"),
-		dest: yamlScalar(raw, "dest"),
-		tag: yamlScalar(raw, "tag"),
-		separator: yamlScalar(raw, "separator"),
-		defaultLanguage: yamlScalar(raw, "default_language"),
-		languages: yamlList(raw, "languages"),
-		localesDir: yamlScalar(raw, "locales"),
-	});
-}
-
-function fromJson(raw: string): RoseyConfig {
-	const c = JSON.parse(raw);
-	return clean({
-		source: c.source,
-		dest: c.dest,
-		tag: c.tag,
-		separator: c.separator,
-		defaultLanguage: c.default_language,
-		languages: Array.isArray(c.languages) ? c.languages : undefined,
-		localesDir: c.locales,
-	});
+	// Failsafe reads every scalar as text, so the locale `no` isn't a boolean.
+	// It also reads a key with no value as "".
+	const config = parse(raw, { schema: "failsafe" }) || {};
+	return fromObject(
+		Object.fromEntries(Object.entries(config).filter(([, v]) => v !== "")),
+	);
 }
 
 /** Drop undefined keys so spreads only overlay values that were actually set. */
@@ -114,7 +74,9 @@ function readConfigFile(cwd: string): RoseyConfig {
 			continue;
 		}
 		try {
-			return file.endsWith(".json") ? fromJson(raw) : fromYaml(raw);
+			return file.endsWith(".json")
+				? fromObject(JSON.parse(raw))
+				: fromYaml(raw);
 		} catch {
 			return {}; // malformed config — fall back to env/CLI/defaults
 		}

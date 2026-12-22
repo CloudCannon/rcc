@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ProjectContext } from "./detect";
 import type { WizardAnswers } from "./index";
+import { addLocalesToYaml, removeSourceFromYaml } from "./yaml-config";
 
 // ── Install dependencies ────────────────────────────────────────────
 
@@ -128,91 +129,6 @@ export function writePostbuild(
 
 // ── Remove `source` key ─────────────────────────────────────────────
 
-function rewriteYamlSourcePaths(content: string, source: string): string {
-	const lines = content.split("\n");
-	const result: string[] = [];
-
-	let currentTopBlock: string | null = null;
-	let inSchemas = false;
-	let schemasBaseIndent = -1;
-
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i];
-		const trimmed = line.trimStart();
-		const indent = line.length - trimmed.length;
-
-		if (/^source:\s/.test(line)) {
-			if (i + 1 < lines.length && lines[i + 1].trim() === "") {
-				i++;
-			}
-			continue;
-		}
-
-		if (indent === 0 && trimmed.includes(":")) {
-			currentTopBlock = trimmed.split(":")[0];
-			inSchemas = false;
-			schemasBaseIndent = -1;
-			result.push(line);
-			continue;
-		}
-
-		if (currentTopBlock === "paths" && indent > 0) {
-			const m = trimmed.match(/^(\S+):\s*(.*)$/);
-			if (m) {
-				const key = m[1];
-				const rawValue = m[2].replace(/^['"]|['"]$/g, "").trim();
-				const newValue = rawValue === "" ? source : `${source}/${rawValue}`;
-				result.push(`${line.substring(0, indent)}${key}: ${newValue}`);
-				continue;
-			}
-		}
-
-		if (currentTopBlock === "collections_config" && indent > 0) {
-			if (/^schemas:\s*$/.test(trimmed)) {
-				inSchemas = true;
-				schemasBaseIndent = indent;
-				result.push(line);
-				continue;
-			}
-
-			if (inSchemas && indent <= schemasBaseIndent) {
-				inSchemas = false;
-				schemasBaseIndent = -1;
-			}
-
-			if (!inSchemas) {
-				const m = trimmed.match(/^path:\s*(.+)$/);
-				if (m) {
-					result.push(`${line.substring(0, indent)}path: ${source}/${m[1]}`);
-					continue;
-				}
-			}
-		}
-
-		if (currentTopBlock === "data_config" && indent > 0) {
-			const m = trimmed.match(/^path:\s*(.+)$/);
-			if (m) {
-				result.push(`${line.substring(0, indent)}path: ${source}/${m[1]}`);
-				continue;
-			}
-		}
-
-		if (currentTopBlock === "file_config" && indent > 0) {
-			const globMatch = trimmed.match(/^(-\s+)?glob:\s*(.+)$/);
-			if (globMatch) {
-				const prefix = line.substring(0, indent);
-				const arrayMarker = globMatch[1] ?? "";
-				result.push(`${prefix}${arrayMarker}glob: ${source}/${globMatch[2]}`);
-				continue;
-			}
-		}
-
-		result.push(line);
-	}
-
-	return result.join("\n");
-}
-
 function removeSourceFromJson(content: string, source: string): string {
 	const config = JSON.parse(content);
 	delete config.source;
@@ -280,13 +196,17 @@ export function removeSourceKey(ctx: ProjectContext): void {
 	const raw = fs.readFileSync(ctx.ccConfigPath, "utf-8");
 	let updated: string;
 
-	if (ctx.ccConfigFormat === "json") {
-		updated = removeSourceFromJson(raw, source);
-	} else if (ctx.ccConfigFormat === "yml" || ctx.ccConfigFormat === "yaml") {
-		updated = rewriteYamlSourcePaths(raw, source);
-	} else {
+	try {
+		if (ctx.ccConfigFormat === "json") {
+			updated = removeSourceFromJson(raw, source);
+		} else if (ctx.ccConfigFormat === "cjs") {
+			throw new Error("it's a JavaScript file");
+		} else {
+			updated = removeSourceFromYaml(raw, source);
+		}
+	} catch (err) {
 		console.log(
-			`\n⚠  Cannot automatically remove \`source\` from ${path.basename(ctx.ccConfigPath)}.`,
+			`\n⚠  Cannot remove \`source\` from ${path.basename(ctx.ccConfigPath)}: ${(err as Error).message}`,
 		);
 		console.log(
 			`   Remove \`source: ${ctx.ccSource}\` manually and prepend "${source}/" to all collection, data, and file_config paths.`,
@@ -302,19 +222,6 @@ export function removeSourceKey(ctx: ProjectContext): void {
 
 // ── CloudCannon config ──────────────────────────────────────────────
 
-function buildDataConfigYaml(
-	locales: string[],
-	roseyDir: string,
-	indent: string,
-): string {
-	return locales
-		.map(
-			(locale) =>
-				`${indent}locales_${locale}:\n${indent}  path: ${roseyDir}/locales/${locale}.json`,
-		)
-		.join("\n");
-}
-
 function buildDataConfigJson(answers: WizardAnswers): Record<string, unknown> {
 	const obj: Record<string, unknown> = {};
 	for (const locale of answers.locales) {
@@ -323,73 +230,6 @@ function buildDataConfigJson(answers: WizardAnswers): Record<string, unknown> {
 		};
 	}
 	return obj;
-}
-
-/**
- * Find the end of a top-level YAML block (e.g. `data_config:`) and return
- * the index of the last character belonging to that block. Returns -1 if
- * the key is not found.
- */
-function findYamlBlockEnd(content: string, key: string): number {
-	const regex = new RegExp(`^${key}:\\s*$`, "m");
-	const match = regex.exec(content);
-	if (!match) return -1;
-
-	const startIdx = match.index + match[0].length;
-	const lines = content.slice(startIdx).split("\n");
-
-	let endIdx = startIdx;
-	for (const line of lines) {
-		if (line.trim() === "" || /^\s/.test(line)) {
-			endIdx += line.length + 1; // +1 for the newline
-		} else {
-			break;
-		}
-	}
-
-	return endIdx;
-}
-
-/**
- * Detect the indentation used under a top-level YAML key. Falls back to
- * two spaces.
- */
-function detectIndent(content: string, key: string): string {
-	const regex = new RegExp(`^${key}:\\s*\\n([ \\t]+)`, "m");
-	const match = regex.exec(content);
-	return match ? match[1] : "  ";
-}
-
-/** Check whether a YAML file already has a `locales_XX:` entry for a given locale. */
-function hasLocaleEntry(content: string, locale: string): boolean {
-	return new RegExp(`^\\s+locales_${locale}:`, "m").test(content);
-}
-
-function updateYamlConfig(content: string, answers: WizardAnswers): string {
-	let result = content;
-
-	const missingDataLocales = answers.locales.filter(
-		(l) => !hasLocaleEntry(result, l),
-	);
-
-	if (missingDataLocales.length > 0) {
-		const blockEnd = findYamlBlockEnd(result, "data_config");
-		const indent = detectIndent(result, "data_config") || "  ";
-
-		const newEntries = buildDataConfigYaml(
-			missingDataLocales,
-			answers.roseyDir,
-			indent,
-		);
-
-		if (blockEnd === -1) {
-			result = `${result.trimEnd()}\ndata_config:\n${newEntries}\n`;
-		} else {
-			result = `${result.slice(0, blockEnd)}${newEntries}\n${result.slice(blockEnd)}`;
-		}
-	}
-
-	return result;
 }
 
 function updateJsonConfig(content: string, answers: WizardAnswers): string {
@@ -406,13 +246,13 @@ function updateJsonConfig(content: string, answers: WizardAnswers): string {
 	return `${JSON.stringify(config, null, 2)}\n`;
 }
 
-function buildFreshYamlConfig(answers: WizardAnswers): string {
-	const lines: string[] = [];
-
-	lines.push("data_config:");
-	lines.push(buildDataConfigYaml(answers.locales, answers.roseyDir, "  "));
-
-	return `${lines.join("\n")}\n`;
+function printManualLocales(answers: WizardAnswers): void {
+	console.log("   Add the following to your config manually:\n");
+	console.log("   data_config:");
+	for (const locale of answers.locales) {
+		console.log(`     locales_${locale}:`);
+		console.log(`       path: ${answers.roseyDir}/locales/${locale}.json`);
+	}
 }
 
 export function updateCloudCannonConfig(
@@ -421,18 +261,16 @@ export function updateCloudCannonConfig(
 ): void {
 	if (ctx.ccConfigFormat === "cjs") {
 		console.log("\n⚠  Cannot automatically modify cloudcannon.config.cjs.");
-		console.log("   Add the following to your config manually:\n");
-		console.log("   data_config:");
-		for (const locale of answers.locales) {
-			console.log(`     locales_${locale}:`);
-			console.log(`       path: ${answers.roseyDir}/locales/${locale}.json`);
-		}
+		printManualLocales(answers);
 		return;
 	}
 
 	if (!ctx.ccConfigPath) {
 		const newPath = path.join(process.cwd(), "cloudcannon.config.yml");
-		fs.writeFileSync(newPath, buildFreshYamlConfig(answers));
+		fs.writeFileSync(
+			newPath,
+			addLocalesToYaml("", answers.locales, answers.roseyDir),
+		);
 		console.log("✓  Created cloudcannon.config.yml");
 		return;
 	}
@@ -443,7 +281,15 @@ export function updateCloudCannonConfig(
 	if (ctx.ccConfigFormat === "json") {
 		updated = updateJsonConfig(raw, answers);
 	} else {
-		updated = updateYamlConfig(raw, answers);
+		try {
+			updated = addLocalesToYaml(raw, answers.locales, answers.roseyDir);
+		} catch (err) {
+			console.log(
+				`\n⚠  Cannot update ${path.basename(ctx.ccConfigPath)}: ${(err as Error).message}`,
+			);
+			printManualLocales(answers);
+			return;
+		}
 	}
 
 	if (updated !== raw) {

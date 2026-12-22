@@ -23,6 +23,10 @@ export default defineConfig([
 		// normalizeSource) so test/unit can import it without a DOM shim.
 		entry: ["src/internals.ts"],
 		format: ["esm"],
+		// The bundled yaml package is CommonJS and requires Node built-ins.
+		banner: {
+			js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);',
+		},
 		dts: true,
 		target: "node18",
 		platform: "node",
