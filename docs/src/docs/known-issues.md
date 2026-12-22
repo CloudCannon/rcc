@@ -5,7 +5,7 @@ title: "Known Issues & Troubleshooting"
 layout: layouts/page.html
 eleventyNavigation:
   key: "Known Issues & Troubleshooting"
-  order: 3
+  order: 4
 tags: "reference"
 SEO_options:
   title:

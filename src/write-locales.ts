@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CC_CONFIG_FILES } from "./cc-config-files";
 import { collectFieldTranslations } from "./field-translations";
+import { writeLocaleFile } from "./locale-file";
 import { collapseSerializerNoise } from "./serializer-noise";
 import type { LocaleEntry } from "./types";
 
@@ -96,14 +97,6 @@ function applyField(
 		_from_field: true,
 	};
 	return fieldValue === undefined ? "untranslated" : "translated";
-}
-
-function sortKeys(
-	obj: Record<string, LocaleEntry>,
-): Record<string, LocaleEntry> {
-	return Object.fromEntries(
-		Object.entries(obj).sort(([a], [b]) => a.localeCompare(b)),
-	);
 }
 
 export async function writeLocales(
@@ -220,10 +213,7 @@ export async function writeLocales(
 			}
 		}
 
-		await fs.promises.writeFile(
-			localePath,
-			JSON.stringify(sortKeys(existing), null, 2),
-		);
+		await writeLocaleFile(localePath, existing);
 		const removedMsg = options.keepUnused
 			? `${unusedKeys.length} unused kept`
 			: `${unusedKeys.length} removed`;

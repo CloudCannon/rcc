@@ -1,8 +1,5 @@
 import { log } from "./logger";
-import {
-	collapseSerializerNoise,
-	padBlockBoundaries,
-} from "./serializer-noise";
+import { compareKey, padBlockBoundaries } from "./serializer-noise";
 import { state, tracked } from "./state";
 import { CC_BLUE, CC_BLUE_TINT, SLATE_HOVER } from "./theme";
 import type { CCFile, LocaleEntryData, TrackedElement } from "./types";
@@ -57,7 +54,8 @@ function announceStaleStatus(): void {
 // Unwrap a loose list item (`<li><p>x</p></li>`) to its tight form (`<li>x</li>`)
 // so Rosey and ProseMirror, which disagree on tight/loose, compare equal. Skip
 // items with 2+ <p>s — those are real multi-paragraph items both serializers
-// agree on. Must run after inter-tag whitespace is collapsed (see normalizeSource).
+// agree on. The CLI's copy is in normalize-source-node.ts; both are held to
+// test/unit/loose-list-cases.mjs, but only the CLI's runs automatically.
 function unwrapLooseListItems(s: string): string {
 	if (!s.includes("<li")) return s;
 	const tpl = document.createElement("template");
@@ -71,13 +69,8 @@ function unwrapLooseListItems(s: string): string {
 	return tpl.innerHTML;
 }
 
-// The markup compare key: serializer noise plus list tightness, which needs a
-// DOM. The unwrap wants inter-tag whitespace gone first; collapseSerializerNoise
-// repeats that step harmlessly. See docs/stale-translations.md.
 export function normalizeSource(s: string): string {
-	return collapseSerializerNoise(
-		unwrapLooseListItems(s.replace(/>\s+</g, "><")),
-	);
+	return compareKey(s, unwrapLooseListItems);
 }
 
 function truncateText(text: string, max: number): string {

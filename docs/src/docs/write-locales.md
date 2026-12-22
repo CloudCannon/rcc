@@ -39,8 +39,9 @@ Values fall back through `ROSEY_*` environment variables and then your `rosey.{y
 4. Updates `_base_original` on all existing entries to the current source text (for [stale detection](/docs/stale-translations/))
 5. Rewrites an `original` that says the same thing as the current source in a different serialization, so locale files converge on one form (reported as `N healed`; see [Serialization](/docs/stale-translations/#serialization))
 6. Removes keys that no longer exist in `base.json`
-7. Writes `{dest}/_rcc/locales.json` — a JSON manifest the connector fetches at runtime (see [Manifest format](#manifest-format))
-8. Validates that `cloudcannon.config.yml` has matching `data_config` entries and warns about missing ones
+7. Copies translations from [translation fields](#text-with-its-own-translation-field) into the locale files, and removes their markers from the built pages
+8. Writes `{dest}/_rcc/locales.json` — a JSON manifest the connector fetches at runtime (see [Manifest format](#manifest-format))
+9. Validates that `cloudcannon.config.yml` has matching `data_config` entries and warns about missing ones
 
 ## Auto-detection of locales
 
@@ -74,6 +75,7 @@ await writeLocales({
 | `locales` | `string[]` | Locale codes; auto-detected if omitted |
 | `dest` | `string` | **(required)** Build output directory |
 | `keepUnused` | `boolean` | Preserve keys not in `base.json` instead of deleting them (default: `false`) |
+| `separator` | `string` | Rosey's key separator (default: `":"`) |
 
 Unlike the CLI, the programmatic API does no env or config-file fallback — `dest` must be passed explicitly.
 
@@ -102,7 +104,89 @@ Each locale JSON file is a flat object keyed by Rosey translation keys:
 | `value` | The translated text (HTML) |
 | `_base_original` | The current source text from `base.json`, updated at build time. Required for [stale translation detection](/docs/stale-translations/) |
 
-`original` and `value` are standard Rosey locale fields. `_base_original` is the only field added by the connector — it powers stale detection by storing what the source text currently says, so the connector can compare it to `original` (what the source said when the translation was last reviewed).
+| `_from_field` | `true` when the translation comes from [its own translation field](#text-with-its-own-translation-field). Set and removed on each build |
+| `_kept_original` | `true` when the text is deliberately the same as the original. Set by [`merge-translations`](/docs/translation-commands/#text-that-stays-the-same) |
+
+`original` and `value` are standard Rosey locale fields. The connector adds the others, and Rosey ignores them. `_base_original` powers stale detection by storing what the source text currently says, so the connector can compare it to `original` (what the source said when the translation was last reviewed).
+
+## Text with its own translation field
+
+Editors can't click on some text in the Visual Editor, such as a page's `<title>` or an image's alt text. You can give that text a translation field in CloudCannon instead, next to the English field. The page's component puts the field's translations on the element as a marker, and `write-locales` copies them into the locale files.
+
+### One page title, start to finish
+
+**1. The field.** The page's front matter holds the English title and its translations:
+
+```yaml
+seo:
+  title: About us
+  translations:
+    fr:
+      title: À propos
+```
+
+**2. The marker.** The component that renders the title also outputs the translations, as JSON on the same element. This is the built page before `write-locales` runs:
+
+```html
+<title data-rosey="about:page_title" data-rosey-value='{"fr":"À propos"}'>About us</title>
+```
+
+The marker holds the finished text. If the component adds the site name to the English title, it needs to add it to each translation too. The same goes for markdown: render it to HTML first.
+
+**3. The locale file.** `write-locales` sets the entry in `rosey/locales/fr.json` and removes the marker from the page:
+
+```json
+{
+  "about:page_title": {
+    "original": "About us",
+    "value": "À propos",
+    "_base_original": "About us",
+    "_from_field": true
+  }
+}
+```
+
+**4. The translated page.** `rosey build` reads the locale file as usual, so the French page has `À propos` as its title.
+
+All four steps happen in one build.
+
+### Attributes
+
+For text in an attribute, use `data-rosey-value-attrs`, with the same attribute names as `data-rosey-attrs-explicit`:
+
+```html
+<img
+  src="/team.jpg"
+  alt="Our team"
+  data-rosey-attrs-explicit='{"alt":"about:team_alt"}'
+  data-rosey-value-attrs='{"alt":{"fr":"Notre équipe"}}'
+>
+```
+
+### Editing and empty fields
+
+- **Edit the field, not the locale file.** `_from_field` marks an entry whose `value` is rewritten from the field on every build, so a change made in the locale file or the Visual Editor is lost.
+- **An empty field shows the English.** Output the marker even when every translation is empty (`data-rosey-value='{}'`), so clearing a field also clears its old translation.
+- **These translations aren't marked out of date** when the English changes. Update the field next to it at the same time.
+
+### Moving existing translations into fields
+
+Text may already be translated in the locale file when you add its field. While the field is empty, `write-locales` keeps that translation and prints a warning with its key and value. Copy each one into its field, and the next build labels the entry `_from_field`.
+
+### Finding untranslated fields
+
+[`prepare-translations`](/docs/translation-commands/) lists the untranslated text that has a field, with the pages it's on, instead of putting it in the task file. The list is as current as the last build: a field filled in since then is listed until the site builds again.
+
+### Errors
+
+`write-locales` stops the build, before changing any file, when a marker:
+
+- is on an element whose key isn't in `base.json`
+- is on an element without a named `data-rosey` key, or for an attribute with no `data-rosey-attrs-explicit` key
+- is inside another element with its own `data-rosey`, because the outer element's text would include the marker
+- isn't a valid JSON object
+
+It only warns when elements sharing a key have different translations, and uses the last one.
 
 ## Postbuild pipeline
 

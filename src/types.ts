@@ -27,6 +27,8 @@ export interface LocaleEntry {
 	_base_original?: string;
 	/** `value` comes from a content field, rewritten on every build. RCC-only field. */
 	_from_field?: true;
+	/** Deliberately the same as `original`, so it counts as translated. RCC-only field. */
+	_kept_original?: true;
 }
 
 /**

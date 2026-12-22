@@ -17,6 +17,20 @@ export function collapseSerializerNoise(s: string): string {
 		.trim();
 }
 
+/**
+ * The markup compare key: serializer noise plus list tightness. The unwrap needs
+ * a parser, which differs between the client and the CLI, and wants inter-tag
+ * whitespace gone first. See docs/stale-translations.md.
+ */
+export function compareKey(
+	s: string,
+	unwrapLooseListItems: (s: string) => string,
+): string {
+	return collapseSerializerNoise(
+		unwrapLooseListItems(s.replace(/>\s+</g, "><")),
+	);
+}
+
 const BLOCK_TAG =
 	/<\/?(?:address|article|aside|blockquote|dd|details|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi;
 

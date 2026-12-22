@@ -42,6 +42,9 @@ interface InstallClientOptions {
  */
 declare function installClient(options: InstallClientOptions): Promise<string>;
 
+/** The CLI's counterpart to normalizeSource in stale.ts, for use without a DOM. */
+declare function normalizeSourceNode(s: string): string;
+
 /**
  * Rosey config values, camelCased from Rosey's snake_case keys. Note the
  * terminology mismatch with RCC: Rosey `source` = RCC build dir, Rosey
@@ -60,6 +63,8 @@ interface RoseyConfig {
     /** Locale-files directory (Rosey `locales`). */
     localesDir?: string;
 }
+/** The directory holding base.json and locales/. An explicit `--source` wins. */
+declare function resolveRoseyDir(source: string | undefined, config: RoseyConfig): string;
 /**
  * Resolve config from file then env (env wins), matching Rosey's precedence.
  * CLI flags sit above this, applied by each caller (`flag ?? resolved.value`).
@@ -98,6 +103,8 @@ interface LocaleEntry {
     _base_original?: string;
     /** `value` comes from a content field, rewritten on every build. RCC-only field. */
     _from_field?: true;
+    /** Deliberately the same as `original`, so it counts as translated. RCC-only field. */
+    _kept_original?: true;
 }
 /**
  * A locale entry as read back from the CC data API: any field may be absent
@@ -158,4 +165,87 @@ declare global {
 
 declare function normalizeSource(s: string): string;
 
-export { CLIENT_FILENAME, buildPostbuildBlock, collapseSerializerNoise, detectProject, installClient, normalizeSource, padBlockBoundaries, resolveRoseyConfig, resolveRoseyKey };
+interface TranslatedExample {
+    key: string;
+    original: string;
+    value: string;
+}
+/** `value` is filled in between prepare-translations and merge-translations. */
+interface TaskEntry {
+    original: string;
+    value?: string;
+}
+interface StaleTaskEntry {
+    old_original: string;
+    new_original: string;
+    old_value: string;
+    value?: string;
+}
+interface TranslationTask {
+    _meta: {
+        locale: string;
+        source_file: string;
+        tone_examples: TranslatedExample[];
+    };
+    untranslated: Record<string, TaskEntry>;
+    stale: Record<string, StaleTaskEntry>;
+    reused: Record<string, TaskEntry>;
+}
+interface LocaleOptions {
+    roseyDir: string;
+    locale: string;
+}
+interface PrepareOptions extends LocaleOptions {
+    /** Task file path. */
+    output?: string;
+    /** Number of tone examples. */
+    examples?: number;
+    /** Rosey's key separator. */
+    separator?: string;
+}
+interface PrepareResult {
+    localeFile: string;
+    /** Null when there is nothing to translate, so no task file is written. */
+    taskFile: string | null;
+    task: TranslationTask;
+    total: number;
+    current: number;
+    kept: number;
+    /** Untranslated entries whose translation belongs in a content field. */
+    untranslatedFields: {
+        key: string;
+        original: string;
+        pages: string[];
+    }[];
+}
+interface MergeOptions extends LocaleOptions {
+    /** Task file path. */
+    input?: string;
+    dryRun?: boolean;
+}
+interface MergeResult {
+    localeFile: string;
+    taskFile: string;
+    merged: TranslatedExample[];
+    /** Keys merged with a value the same as the source. */
+    kept: string[];
+    /** Keys with no `value` in the task file. */
+    blank: string[];
+    /** Keys that can't be merged, with the reason. */
+    skipped: {
+        key: string;
+        reason: string;
+    }[];
+    htmlWarnings: (TranslatedExample & {
+        issues: string[];
+    })[];
+}
+/** Write a task file holding only the entries that need a translation. */
+declare function prepareTranslations(options: PrepareOptions): Promise<PrepareResult>;
+/** Merge a filled-in task file into its locale file, then delete the task file. */
+declare function mergeTranslations(options: MergeOptions): Promise<MergeResult>;
+
+/** Describe where a translation's tags, links or image sources differ from its source. */
+declare function validateHtml(original: string, translated: string): string[];
+
+export { CLIENT_FILENAME, buildPostbuildBlock, collapseSerializerNoise, detectProject, installClient, mergeTranslations, normalizeSource, normalizeSourceNode, padBlockBoundaries, prepareTranslations, resolveRoseyConfig, resolveRoseyDir, resolveRoseyKey, validateHtml };

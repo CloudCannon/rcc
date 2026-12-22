@@ -6,10 +6,13 @@
 export { buildPostbuildBlock } from "./cli/init/actions";
 export { detectProject } from "./cli/init/detect";
 export { CLIENT_FILENAME, installClient } from "./install-client";
-export { resolveRoseyConfig } from "./rosey-config";
+export { normalizeSourceNode } from "./normalize-source-node";
+export { resolveRoseyConfig, resolveRoseyDir } from "./rosey-config";
 export { resolveRoseyKey } from "./rosey-key";
 export {
 	collapseSerializerNoise,
 	padBlockBoundaries,
 } from "./serializer-noise";
 export { normalizeSource } from "./stale";
+export { mergeTranslations, prepareTranslations } from "./translations";
+export { validateHtml } from "./validate-html";

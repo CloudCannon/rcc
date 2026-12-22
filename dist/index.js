@@ -248,6 +248,11 @@ function resolveRoseyKey(el) {
 function collapseSerializerNoise(s) {
   return s.replace(/>\s+</g, "><").replace(/<br\b[^>]*>/gi, " ").replace(/\s+/g, " ").trim();
 }
+function compareKey(s, unwrapLooseListItems2) {
+  return collapseSerializerNoise(
+    unwrapLooseListItems2(s.replace(/>\s+</g, "><"))
+  );
+}
 var BLOCK_TAG = /<\/?(?:address|article|aside|blockquote|dd|details|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi;
 function padBlockBoundaries(html) {
   return html.replace(BLOCK_TAG, " $& ");
@@ -332,9 +337,7 @@ function unwrapLooseListItems(s) {
   return tpl.innerHTML;
 }
 function normalizeSource(s) {
-  return collapseSerializerNoise(
-    unwrapLooseListItems(s.replace(/>\s+</g, "><"))
-  );
+  return compareKey(s, unwrapLooseListItems);
 }
 function truncateText(text, max) {
   return text.length > max ? `${text.slice(0, max)}\u2026` : text;

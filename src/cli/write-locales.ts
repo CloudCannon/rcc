@@ -1,5 +1,4 @@
-import path from "node:path";
-import { resolveRoseyConfig } from "../rosey-config";
+import { resolveRoseyConfig, resolveRoseyDir } from "../rosey-config";
 import { writeLocales } from "../write-locales";
 
 export async function run(argv: string[]): Promise<void> {
@@ -42,10 +41,7 @@ export async function run(argv: string[]): Promise<void> {
 	// env (ROSEY_*) overlaid on the rosey config file; CLI flags win over both.
 	const rosey = resolveRoseyConfig();
 
-	const roseyDir =
-		source ??
-		(rosey.localesDir ? path.dirname(rosey.localesDir) : undefined) ??
-		"rosey";
+	const roseyDir = resolveRoseyDir(source, rosey);
 	const resolvedLocales = locales ?? rosey.languages;
 	const resolvedDest = dest ?? rosey.source;
 

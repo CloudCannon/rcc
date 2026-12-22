@@ -144,6 +144,15 @@ function readEnv(env: NodeJS.ProcessEnv): RoseyConfig {
 	});
 }
 
+/** The directory holding base.json and locales/. An explicit `--source` wins. */
+export function resolveRoseyDir(
+	source: string | undefined,
+	config: RoseyConfig,
+): string {
+	if (source) return source;
+	return config.localesDir ? path.dirname(config.localesDir) : "rosey";
+}
+
 /**
  * Resolve config from file then env (env wins), matching Rosey's precedence.
  * CLI flags sit above this, applied by each caller (`flag ?? resolved.value`).

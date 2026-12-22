@@ -1,5 +1,5 @@
 // src/write-locales.ts
-import fs2 from "fs";
+import fs3 from "fs";
 import path2 from "path";
 
 // src/cc-config-files.ts
@@ -8880,6 +8880,15 @@ async function collectFieldTranslations(dest, baseKeys, separator = ":") {
   return { values, strippedPages };
 }
 
+// src/locale-file.ts
+import fs2 from "fs";
+async function writeLocaleFile(file, entries) {
+  const sorted = Object.fromEntries(
+    Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))
+  );
+  await fs2.promises.writeFile(file, JSON.stringify(sorted, null, 2));
+}
+
 // src/serializer-noise.ts
 function collapseSerializerNoise(s) {
   return s.replace(/>\s+</g, "><").replace(/<br\b[^>]*>/gi, " ").replace(/\s+/g, " ").trim();
@@ -8923,11 +8932,6 @@ function applyField(entries, key, source, fieldValue) {
   };
   return fieldValue === void 0 ? "untranslated" : "translated";
 }
-function sortKeys(obj) {
-  return Object.fromEntries(
-    Object.entries(obj).sort(([a], [b]) => a.localeCompare(b))
-  );
-}
 async function writeLocales(options) {
   const roseyDir = options.roseyDir ?? "rosey";
   const dest = options.dest;
@@ -8937,7 +8941,7 @@ async function writeLocales(options) {
   }
   let locales = options.locales;
   const baseJsonPath = path2.join(roseyDir, "base.json");
-  const baseJsonRaw = await fs2.promises.readFile(baseJsonPath, "utf-8").catch(() => {
+  const baseJsonRaw = await fs3.promises.readFile(baseJsonPath, "utf-8").catch(() => {
     console.error(
       `RCC: Could not read ${baseJsonPath}. Run rosey generate first.`
     );
@@ -8948,13 +8952,13 @@ async function writeLocales(options) {
   const fields = await collectFieldTranslations(dest, keys, options.separator);
   const stripMarkers = async () => {
     for (const [file, html] of fields.strippedPages) {
-      await fs2.promises.writeFile(file, html);
+      await fs3.promises.writeFile(file, html);
     }
   };
   const localesDir = path2.join(roseyDir, "locales");
-  await fs2.promises.mkdir(localesDir, { recursive: true });
+  await fs3.promises.mkdir(localesDir, { recursive: true });
   if (!locales || locales.length === 0) {
-    const files = await fs2.promises.readdir(localesDir);
+    const files = await fs3.promises.readdir(localesDir);
     locales = files.filter((f) => f.endsWith(".json") && !f.endsWith(".urls.json")).map((f) => f.replace(/\.json$/, ""));
     if (locales.length === 0) {
       console.warn(
@@ -8968,7 +8972,7 @@ async function writeLocales(options) {
     const localePath = path2.join(localesDir, `${locale}.json`);
     let existing = {};
     try {
-      const raw = await fs2.promises.readFile(localePath, "utf-8");
+      const raw = await fs3.promises.readFile(localePath, "utf-8");
       existing = JSON.parse(raw);
     } catch {
     }
@@ -9017,10 +9021,7 @@ async function writeLocales(options) {
         if (healOriginal(existing[key], normalizedOriginal)) healedCount++;
       }
     }
-    await fs2.promises.writeFile(
-      localePath,
-      JSON.stringify(sortKeys(existing), null, 2)
-    );
+    await writeLocaleFile(localePath, existing);
     const removedMsg = options.keepUnused ? `${unusedKeys.length} unused kept` : `${unusedKeys.length} removed`;
     const healedMsg = healedCount > 0 ? `, ${healedCount} healed` : "";
     console.log(
@@ -9041,16 +9042,16 @@ async function writeLocales(options) {
   await stripMarkers();
   const manifest = { locales };
   const rccDir = path2.join(dest, "_rcc");
-  await fs2.promises.mkdir(rccDir, { recursive: true });
+  await fs3.promises.mkdir(rccDir, { recursive: true });
   const manifestPath = path2.join(rccDir, "locales.json");
-  await fs2.promises.writeFile(manifestPath, JSON.stringify(manifest));
+  await fs3.promises.writeFile(manifestPath, JSON.stringify(manifest));
   console.log(`RCC: Wrote locale manifest \u2192 ${manifestPath}`);
   await validateDataConfig(locales, roseyDir);
 }
 async function readCCConfig() {
   for (const { file } of CC_CONFIG_FILES) {
     try {
-      const raw = await fs2.promises.readFile(file, "utf-8");
+      const raw = await fs3.promises.readFile(file, "utf-8");
       return { raw, path: file };
     } catch {
     }

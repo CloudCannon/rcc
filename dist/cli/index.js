@@ -129,6 +129,10 @@ function readEnv(env) {
     localesDir: env.ROSEY_LOCALES
   });
 }
+function resolveRoseyDir(source, config) {
+  if (source) return source;
+  return config.localesDir ? import_node_path.default.dirname(config.localesDir) : "rosey";
+}
 function resolveRoseyConfig(cwd = process.cwd(), env = process.env) {
   return { ...readConfigFile(cwd), ...readEnv(env) };
 }
@@ -1013,16 +1017,21 @@ async function run2(argv) {
   });
 }
 
-// src/cli/write-locales.ts
-var import_node_path9 = __toESM(require("path"));
+// src/cli/merge-translations.ts
+var import_node_util = require("util");
 
-// src/write-locales.ts
+// src/translations.ts
 var import_node_fs6 = __toESM(require("fs"));
-var import_node_path8 = __toESM(require("path"));
-
-// src/field-translations.ts
-var import_node_fs5 = __toESM(require("fs"));
 var import_node_path7 = __toESM(require("path"));
+
+// src/locale-file.ts
+var import_node_fs5 = __toESM(require("fs"));
+async function writeLocaleFile(file, entries) {
+  const sorted = Object.fromEntries(
+    Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))
+  );
+  await import_node_fs5.default.promises.writeFile(file, JSON.stringify(sorted, null, 2));
+}
 
 // node_modules/parse5/dist/common/unicode.js
 var UNDEFINED_CODE_POINTS = /* @__PURE__ */ new Set([
@@ -2510,6 +2519,9 @@ var UNESCAPED_TEXT = /* @__PURE__ */ new Set([
   TAG_NAMES.NOFRAMES,
   TAG_NAMES.PLAINTEXT
 ]);
+function hasUnescapedText(tn, scriptingEnabled) {
+  return UNESCAPED_TEXT.has(tn) || scriptingEnabled && tn === TAG_NAMES.NOSCRIPT;
+}
 
 // node_modules/parse5/dist/tokenizer/index.js
 var ATTR_NAME_SET_THRESHOLD = 64;
@@ -2979,15 +2991,15 @@ var Tokenizer = class {
       return;
     }
     const slice = this.preprocessor.html.slice(this.runStart, this.runEnd);
-    const run4 = (slice.length < 13 ? slice : ` ${slice}`.slice(1)) + text;
+    const run6 = (slice.length < 13 ? slice : ` ${slice}`.slice(1)) + text;
     const token = this.currentToken;
     this.runStart = this.runEnd;
     if (token === null) {
-      this.currentCharacterToken.chars += run4;
+      this.currentCharacterToken.chars += run6;
     } else if (token.type === TokenType.COMMENT) {
-      token.data += run4;
+      token.data += run6;
     } else {
-      this.currentAttr.value += run4;
+      this.currentAttr.value += run6;
     }
   }
   /** Extend the pending run by the current input code point, read as `cp`, or flush it and start a new one. */
@@ -9729,6 +9741,35 @@ function endTagInForeignContent(p, token) {
   }
 }
 
+// node_modules/entities/dist/escape.js
+function getEscape(char) {
+  return char === 34 ? "&quot;" : char === 38 ? "&amp;" : char === 39 ? "&apos;" : char === 60 ? "&lt;" : char === 62 ? "&gt;" : "&nbsp;";
+}
+function escapeWithRegex(re, data) {
+  re.lastIndex = 0;
+  if (!re.test(data))
+    return data;
+  let out = "";
+  let last = 0;
+  do {
+    const index = re.lastIndex - 1;
+    if (last !== index)
+      out += data.substring(last, index);
+    const char = data.charCodeAt(index);
+    out += getEscape(char);
+    last = index + 1;
+  } while (re.test(data));
+  return out + data.substring(last);
+}
+var attributeEscapeRegex = /["&<>\u{A0}]/gu;
+function escapeAttribute(data) {
+  return escapeWithRegex(attributeEscapeRegex, data);
+}
+var textEscapeRegex = /[&<>\u{A0}]/gu;
+function escapeText(data) {
+  return escapeWithRegex(textEscapeRegex, data);
+}
+
 // node_modules/parse5/dist/serializer/index.js
 var VOID_ELEMENTS = /* @__PURE__ */ new Set([
   TAG_NAMES.AREA,
@@ -9750,23 +9791,589 @@ var VOID_ELEMENTS = /* @__PURE__ */ new Set([
   TAG_NAMES.TRACK,
   TAG_NAMES.WBR
 ]);
+function isVoidElement(node, options) {
+  return options.treeAdapter.isElementNode(node) && options.treeAdapter.getNamespaceURI(node) === NS.HTML && VOID_ELEMENTS.has(options.treeAdapter.getTagName(node));
+}
+var defaultOpts = { treeAdapter: defaultTreeAdapter, scriptingEnabled: true };
+function serialize(node, options) {
+  var _a;
+  const opts = { ...defaultOpts, ...options };
+  if (isVoidElement(node, opts)) {
+    return "";
+  }
+  const { treeAdapter } = opts;
+  const container = treeAdapter.isElementNode(node) && treeAdapter.getTagName(node) === TAG_NAMES.TEMPLATE && treeAdapter.getNamespaceURI(node) === NS.HTML ? treeAdapter.getTemplateContent(node) : node;
+  return serializeNodes((_a = treeAdapter.getChildNodes(container)) !== null && _a !== void 0 ? _a : [], opts);
+}
+function serializeNodes(nodes, options) {
+  var _a;
+  const { treeAdapter } = options;
+  const stack = [];
+  let html = "";
+  let index = 0;
+  for (; ; ) {
+    if (index < nodes.length) {
+      const node = nodes[index++];
+      if (treeAdapter.isElementNode(node)) {
+        const tn = treeAdapter.getTagName(node);
+        html += `<${tn}${serializeAttributes(node, options)}>`;
+        const isHtml = treeAdapter.getNamespaceURI(node) === NS.HTML;
+        if (!(isHtml && VOID_ELEMENTS.has(tn))) {
+          stack.push({ nodes, index, endTag: `</${tn}>` });
+          nodes = (_a = treeAdapter.getChildNodes(isHtml && tn === TAG_NAMES.TEMPLATE ? treeAdapter.getTemplateContent(node) : node)) !== null && _a !== void 0 ? _a : [];
+          index = 0;
+        }
+      } else if (treeAdapter.isTextNode(node)) {
+        html += serializeTextNode(node, options);
+      } else if (treeAdapter.isCommentNode(node)) {
+        html += serializeCommentNode(node, options);
+      } else if (treeAdapter.isDocumentTypeNode(node)) {
+        html += serializeDocumentTypeNode(node, options);
+      }
+    } else {
+      const parent = stack.pop();
+      if (!parent) {
+        return html;
+      }
+      html += parent.endTag;
+      ({ nodes, index } = parent);
+    }
+  }
+}
+function serializeAttributes(node, { treeAdapter }) {
+  let html = "";
+  for (const attr of treeAdapter.getAttrList(node)) {
+    html += " ";
+    if (attr.namespace) {
+      switch (attr.namespace) {
+        case NS.XML: {
+          html += `xml:${attr.name}`;
+          break;
+        }
+        case NS.XMLNS: {
+          if (attr.name !== "xmlns") {
+            html += "xmlns:";
+          }
+          html += attr.name;
+          break;
+        }
+        case NS.XLINK: {
+          html += `xlink:${attr.name}`;
+          break;
+        }
+        default: {
+          html += `${attr.prefix}:${attr.name}`;
+        }
+      }
+    } else {
+      html += attr.name;
+    }
+    html += `="${escapeAttribute(attr.value)}"`;
+  }
+  return html;
+}
+function serializeTextNode(node, options) {
+  const { treeAdapter } = options;
+  const content = treeAdapter.getTextNodeContent(node);
+  const parent = treeAdapter.getParentNode(node);
+  const parentTn = parent && treeAdapter.isElementNode(parent) && treeAdapter.getTagName(parent);
+  return parentTn && treeAdapter.getNamespaceURI(parent) === NS.HTML && hasUnescapedText(parentTn, options.scriptingEnabled) ? content : escapeText(content);
+}
+function serializeCommentNode(node, { treeAdapter }) {
+  return `<!--${treeAdapter.getCommentNodeContent(node)}-->`;
+}
+function serializeDocumentTypeNode(node, { treeAdapter }) {
+  return `<!DOCTYPE ${treeAdapter.getDocumentTypeNodeName(node)}>`;
+}
 
 // node_modules/parse5/dist/index.js
 function parse(html, options) {
   return Parser.parse(html, options);
 }
+function parseFragment(fragmentContext, html, options) {
+  if (typeof fragmentContext === "string") {
+    options = html;
+    html = fragmentContext;
+    fragmentContext = null;
+  }
+  const parser = Parser.getFragmentParser(fragmentContext, options);
+  parser.tokenizer.write(html, true);
+  return parser.getFragment();
+}
+
+// src/serializer-noise.ts
+function collapseSerializerNoise(s) {
+  return s.replace(/>\s+</g, "><").replace(/<br\b[^>]*>/gi, " ").replace(/\s+/g, " ").trim();
+}
+function compareKey(s, unwrapLooseListItems2) {
+  return collapseSerializerNoise(
+    unwrapLooseListItems2(s.replace(/>\s+</g, "><"))
+  );
+}
+
+// src/normalize-source-node.ts
+function descendants(node, tagName) {
+  return node.childNodes.flatMap((child) => {
+    if (!("tagName" in child)) return [];
+    const nested = descendants(child, tagName);
+    return child.tagName === tagName ? [child, ...nested] : nested;
+  });
+}
+function unwrapLooseListItems(s) {
+  if (!s.includes("<li")) return s;
+  const fragment = parseFragment(s);
+  for (const li of descendants(fragment, "li")) {
+    const paras = li.childNodes.filter(
+      (child) => "tagName" in child && child.tagName === "p"
+    );
+    if (paras.length !== 1) continue;
+    li.childNodes.splice(
+      li.childNodes.indexOf(paras[0]),
+      1,
+      ...paras[0].childNodes
+    );
+  }
+  return serialize(fragment);
+}
+function normalizeSourceNode(s) {
+  return compareKey(s, unwrapLooseListItems);
+}
+
+// src/validate-html.ts
+function countMarkup(html) {
+  const counts = /* @__PURE__ */ new Map();
+  const count = (item) => counts.set(item, (counts.get(item) ?? 0) + 1);
+  const ignore = () => {
+  };
+  const tokenizer = new Tokenizer(
+    {},
+    {
+      onStartTag(token) {
+        count(`<${token.tagName}>`);
+        for (const { name, value } of token.attrs) {
+          if (name === "href" || name === "src") count(`${name}="${value}"`);
+        }
+      },
+      onEndTag: (token) => count(`</${token.tagName}>`),
+      onComment: ignore,
+      onDoctype: ignore,
+      onEof: ignore,
+      onCharacter: ignore,
+      onNullCharacter: ignore,
+      onWhitespaceCharacter: ignore
+    }
+  );
+  tokenizer.write(html, true);
+  return counts;
+}
+function validateHtml(original, translated) {
+  const before = countMarkup(original);
+  const after = countMarkup(translated);
+  return [.../* @__PURE__ */ new Set([...before.keys(), ...after.keys()])].flatMap((item) => {
+    const expected = before.get(item) ?? 0;
+    const actual = after.get(item) ?? 0;
+    if (expected === actual) return [];
+    return [
+      `${item}: ${expected} in the original, ${actual} in the translation`
+    ];
+  });
+}
+
+// src/translations.ts
+function sameSource(a, b) {
+  return a === b || normalizeSourceNode(a) === normalizeSourceNode(b);
+}
+async function readJson(file, hint) {
+  try {
+    return JSON.parse(await import_node_fs6.default.promises.readFile(file, "utf-8"));
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : err;
+    throw new Error(`Could not read ${file}. ${hint}
+${reason}`);
+  }
+}
+async function findLocaleFile(options) {
+  const dir = import_node_path7.default.join(options.roseyDir, "locales");
+  const name = `${options.locale}.json`.toLowerCase();
+  const files = await import_node_fs6.default.promises.readdir(dir).catch(() => []);
+  const match = files.find((file) => file.toLowerCase() === name);
+  if (!match) {
+    throw new Error(
+      `No ${name} in ${dir}. Run write-locales with this locale first.`
+    );
+  }
+  return import_node_path7.default.join(dir, match);
+}
+function defaultTaskFile({ roseyDir, locale }) {
+  return import_node_path7.default.join(
+    roseyDir,
+    ".rcc",
+    `translation-task-${locale.toLowerCase()}.json`
+  );
+}
+async function readPages(roseyDir) {
+  try {
+    const raw = await import_node_fs6.default.promises.readFile(
+      import_node_path7.default.join(roseyDir, "base.json"),
+      "utf-8"
+    );
+    const keys = JSON.parse(raw).keys;
+    return Object.fromEntries(
+      Object.entries(keys).map(([key, { pages }]) => [
+        key,
+        Object.keys(pages ?? {})
+      ])
+    );
+  } catch {
+    return {};
+  }
+}
+function pickExamples(entries, count, separator) {
+  const candidates = entries.map(([key, { original, value }]) => ({
+    example: { key, original, value },
+    length: original.replace(/<[^>]*>/g, "").trim().length
+  })).filter(({ length }) => length > 3).sort((a, b) => {
+    const score = (n) => n >= 10 && n <= 80 ? 1 : 0;
+    return score(b.length) - score(a.length) || a.example.key.localeCompare(b.example.key);
+  }).map(({ example }) => example);
+  const prefixes = /* @__PURE__ */ new Set();
+  const diverse = [];
+  const rest = [];
+  for (const example of candidates) {
+    const prefix = example.key.split(separator)[0];
+    (prefixes.has(prefix) ? rest : diverse).push(example);
+    prefixes.add(prefix);
+  }
+  return [...diverse, ...rest].slice(0, count);
+}
+async function prepareTranslations(options) {
+  const { roseyDir, examples = 5, separator = ":" } = options;
+  const localeFile = await findLocaleFile(options);
+  const entries = await readJson(
+    localeFile,
+    "It needs to be a valid JSON locale file."
+  );
+  const task = {
+    _meta: {
+      locale: import_node_path7.default.basename(localeFile, ".json"),
+      source_file: localeFile,
+      tone_examples: []
+    },
+    untranslated: {},
+    stale: {},
+    reused: {}
+  };
+  const translated = [];
+  const untranslated = [];
+  const fieldKeys = [];
+  let current = 0;
+  let kept = 0;
+  for (const [key, entry] of Object.entries(entries)) {
+    entry.original ??= "";
+    entry.value ??= entry.original;
+    const { original, value, _base_original: source } = entry;
+    const isOriginal = sameSource(value, original);
+    if (entry._from_field && isOriginal) {
+      fieldKeys.push(key);
+    } else if (source !== void 0 && !sameSource(original, source)) {
+      task.stale[key] = {
+        old_original: original,
+        new_original: source,
+        old_value: value
+      };
+    } else if (isOriginal && entry._kept_original) {
+      kept++;
+    } else if (isOriginal) {
+      untranslated.push([key, entry]);
+    } else {
+      current++;
+      if (value.trim()) translated.push([key, entry]);
+    }
+  }
+  const known = /* @__PURE__ */ new Map();
+  for (const [, { original, value }] of translated) {
+    if (!known.has(original)) known.set(original, value);
+  }
+  for (const [key, { original }] of untranslated) {
+    const value = known.get(original);
+    if (value === void 0) task.untranslated[key] = { original };
+    else task.reused[key] = { original, value };
+  }
+  task._meta.tone_examples = pickExamples(translated, examples, separator);
+  let taskFile = null;
+  const hasWork = [task.untranslated, task.stale, task.reused].some(
+    (section) => Object.keys(section).length > 0
+  );
+  if (hasWork) {
+    taskFile = options.output ?? defaultTaskFile(options);
+    await import_node_fs6.default.promises.mkdir(import_node_path7.default.dirname(taskFile), { recursive: true });
+    await import_node_fs6.default.promises.writeFile(taskFile, JSON.stringify(task, null, 2));
+  }
+  const pages = fieldKeys.length > 0 ? await readPages(roseyDir) : {};
+  return {
+    localeFile,
+    taskFile,
+    task,
+    total: Object.keys(entries).length,
+    current,
+    kept,
+    untranslatedFields: fieldKeys.map((key) => ({
+      key,
+      original: entries[key].original,
+      pages: pages[key] ?? []
+    }))
+  };
+}
+async function mergeTranslations(options) {
+  const localeFile = await findLocaleFile(options);
+  const taskFile = options.input ?? defaultTaskFile(options);
+  const entries = await readJson(
+    localeFile,
+    "It needs to be a valid JSON locale file."
+  );
+  const task = await readJson(
+    taskFile,
+    "Run prepare-translations first, and check the file is still valid JSON."
+  );
+  const result = {
+    localeFile,
+    taskFile,
+    merged: [],
+    kept: [],
+    blank: [],
+    skipped: [],
+    htmlWarnings: []
+  };
+  const merge = (key, original, value) => {
+    const entry = entries[key];
+    if (value === void 0 || value === null || value === "") {
+      result.blank.push(key);
+      return;
+    }
+    if (typeof value !== "string" || typeof original !== "string") {
+      result.skipped.push({ key, reason: "its value or original isn't text" });
+      return;
+    }
+    if (!value.trim()) {
+      result.blank.push(key);
+      return;
+    }
+    if (!entry) {
+      result.skipped.push({ key, reason: "it's no longer in the locale file" });
+      return;
+    }
+    if (entry._from_field) {
+      result.skipped.push({ key, reason: "it's translated in its own field" });
+      return;
+    }
+    entry.value = value;
+    entry.original = original;
+    if (sameSource(value, original)) {
+      entry._kept_original = true;
+      result.kept.push(key);
+    } else {
+      delete entry._kept_original;
+    }
+    result.merged.push({ key, original, value });
+    const issues = validateHtml(original, value);
+    if (issues.length > 0) {
+      result.htmlWarnings.push({ key, original, value, issues });
+    }
+  };
+  for (const section of [task.untranslated, task.reused]) {
+    for (const [key, { original, value }] of Object.entries(section ?? {})) {
+      merge(key, original, value);
+    }
+  }
+  for (const [key, { new_original, value }] of Object.entries(
+    task.stale ?? {}
+  )) {
+    merge(key, new_original, value);
+  }
+  if (!options.dryRun && result.merged.length > 0) {
+    await writeLocaleFile(localeFile, entries);
+    await import_node_fs6.default.promises.unlink(taskFile);
+    if (!options.input) {
+      await import_node_fs6.default.promises.rmdir(import_node_path7.default.dirname(taskFile)).catch(() => {
+      });
+    }
+  }
+  return result;
+}
+
+// src/cli/merge-translations.ts
+var HELP = `Usage: rosey-cloudcannon-connector merge-translations --locale <code> [options]
+
+Merge a task file from prepare-translations into its locale file, then delete the
+task file. Entries with no "value" are left for next time.
+
+Options:
+  -l, --locale <code>    Locale to merge (required)
+  -s, --source <dir>     Rosey directory (default: dir of the config's \`locales\`, else rosey)
+  -i, --input <path>     Task file (default: <source>/.rcc/translation-task-<code>.json)
+  --dry-run              Print the result without changing any file
+  -h, --help             Show this help message
+`;
+async function run3(argv) {
+  const { values: flags } = (0, import_node_util.parseArgs)({
+    args: argv,
+    options: {
+      locale: { type: "string", short: "l" },
+      source: { type: "string", short: "s" },
+      input: { type: "string", short: "i" },
+      "dry-run": { type: "boolean" },
+      help: { type: "boolean", short: "h" }
+    }
+  });
+  if (flags.help) {
+    console.log(HELP);
+    return;
+  }
+  if (!flags.locale) throw new Error("--locale is required.");
+  const dryRun = flags["dry-run"] ?? false;
+  const result = await mergeTranslations({
+    roseyDir: resolveRoseyDir(flags.source, resolveRoseyConfig()),
+    locale: flags.locale,
+    input: flags.input,
+    dryRun
+  });
+  const { merged, kept, blank, skipped, htmlWarnings } = result;
+  if (dryRun) {
+    console.log(`RCC: Dry run. ${result.localeFile} would change:`);
+    for (const { key, value } of merged) {
+      console.log(`  ${key}: ${JSON.stringify(value)}`);
+    }
+  } else if (merged.length > 0) {
+    console.log(
+      `RCC: Merged ${merged.length} translations into ${result.localeFile} and removed ${result.taskFile}`
+    );
+  } else {
+    console.log(
+      `RCC: Nothing merged. Fill in each "value" in ${result.taskFile} and run this again.`
+    );
+  }
+  if (blank.length > 0) {
+    console.log(`RCC: ${blank.length} had no value and will be offered again.`);
+  }
+  if (kept.length > 0) {
+    console.log(
+      `
+RCC: ${kept.length} kept the same as the original. To translate one later, delete its _kept_original:
+` + kept.map((key) => `  ${key}`).join("\n")
+    );
+  }
+  if (skipped.length > 0) {
+    console.warn(
+      `
+RCC: ${skipped.length} not merged:
+` + skipped.map(({ key, reason }) => `  ${key}: ${reason}`).join("\n")
+    );
+  }
+  if (htmlWarnings.length > 0) {
+    console.warn(
+      `
+RCC: ${htmlWarnings.length} with HTML that differs from the original. ${dryRun ? "They would still be merged" : "They are merged"}, and need no action if the difference is intentional:`
+    );
+    for (const { key, original, value, issues } of htmlWarnings) {
+      console.warn(
+        `
+  ${key}
+${issues.map((issue) => `    ${issue}
+`).join("")}    original:    ${original}
+    translation: ${value}`
+      );
+    }
+  }
+}
+
+// src/cli/prepare-translations.ts
+var import_node_util2 = require("util");
+var HELP2 = `Usage: rosey-cloudcannon-connector prepare-translations --locale <code> [options]
+
+Collect the entries of a locale file that need translating into a task file.
+Fill in each "value" there, then run merge-translations.
+
+Options:
+  -l, --locale <code>    Locale to prepare (required)
+  -s, --source <dir>     Rosey directory (default: dir of the config's \`locales\`, else rosey)
+  -o, --output <path>    Task file (default: <source>/.rcc/translation-task-<code>.json)
+  -e, --examples <n>     Existing translations to include as tone examples (default: 5)
+  -h, --help             Show this help message
+`;
+function shorten(text, max) {
+  return text.length > max ? `${text.slice(0, max)}\u2026` : text;
+}
+async function run4(argv) {
+  const { values: flags } = (0, import_node_util2.parseArgs)({
+    args: argv,
+    options: {
+      locale: { type: "string", short: "l" },
+      source: { type: "string", short: "s" },
+      output: { type: "string", short: "o" },
+      examples: { type: "string", short: "e" },
+      help: { type: "boolean", short: "h" }
+    }
+  });
+  if (flags.help) {
+    console.log(HELP2);
+    return;
+  }
+  if (!flags.locale) throw new Error("--locale is required.");
+  const examples = Number(flags.examples ?? 5);
+  if (!Number.isInteger(examples) || examples < 0) {
+    throw new Error("--examples must be a whole number.");
+  }
+  const config = resolveRoseyConfig();
+  const { task, taskFile, ...result } = await prepareTranslations({
+    roseyDir: resolveRoseyDir(flags.source, config),
+    locale: flags.locale,
+    output: flags.output,
+    examples,
+    separator: config.separator
+  });
+  const count = (section) => Object.keys(section).length;
+  console.log(
+    `RCC: ${result.localeFile} \u2014 ${result.total} keys
+  Untranslated:       ${count(task.untranslated)}
+  Out of date:        ${count(task.stale)}
+  Reused, to check:   ${count(task.reused)}
+  Up to date:         ${result.current}
+  Kept as original:   ${result.kept}`
+  );
+  if (result.untranslatedFields.length > 0) {
+    console.log(
+      `
+RCC: ${result.untranslatedFields.length} untranslated as of the last build, with their own translation field. Fill these in on the page's content or data file, not in the task file:`
+    );
+    for (const { key, original, pages } of result.untranslatedFields) {
+      const more = pages.length > 3 ? ` and ${pages.length - 3} more` : "";
+      const where = pages.length ? ` (${pages.slice(0, 3).join(", ")}${more})` : "";
+      console.log(`  ${key}: ${JSON.stringify(shorten(original, 80))}${where}`);
+    }
+  }
+  console.log(
+    taskFile ? `
+RCC: Wrote ${taskFile}. Fill in each "value", then run merge-translations --locale ${flags.locale}.` : "\nRCC: Nothing to translate in the locale file, so no task file was written."
+  );
+}
+
+// src/write-locales.ts
+var import_node_fs8 = __toESM(require("fs"));
+var import_node_path9 = __toESM(require("path"));
 
 // src/field-translations.ts
+var import_node_fs7 = __toESM(require("fs"));
+var import_node_path8 = __toESM(require("path"));
 var VALUE = "data-rosey-value";
 var VALUE_ATTRS = "data-rosey-value-attrs";
 async function htmlFiles(dir) {
-  const entries = await import_node_fs5.default.promises.readdir(dir, { withFileTypes: true }).catch((err) => {
+  const entries = await import_node_fs7.default.promises.readdir(dir, { withFileTypes: true }).catch((err) => {
     if (err.code === "ENOENT") return [];
     throw err;
   });
   const nested = await Promise.all(
     entries.map(async (entry) => {
-      const full = import_node_path7.default.join(dir, entry.name);
+      const full = import_node_path8.default.join(dir, entry.name);
       if (entry.isDirectory()) return htmlFiles(full);
       return /\.html?$/.test(entry.name) ? [full] : [];
     })
@@ -9852,7 +10459,7 @@ async function collectFieldTranslations(dest, baseKeys, separator = ":") {
     return { prefix, keyed: scope.keyed || key !== void 0 };
   }
   for (const file of await htmlFiles(dest)) {
-    const html = await import_node_fs5.default.promises.readFile(file, "utf-8");
+    const html = await import_node_fs7.default.promises.readFile(file, "utf-8");
     if (!html.includes(VALUE)) continue;
     const markers = /* @__PURE__ */ new Map();
     const walk = (node, scope) => {
@@ -9888,11 +10495,6 @@ async function collectFieldTranslations(dest, baseKeys, separator = ":") {
     );
   }
   return { values, strippedPages };
-}
-
-// src/serializer-noise.ts
-function collapseSerializerNoise(s) {
-  return s.replace(/>\s+</g, "><").replace(/<br\b[^>]*>/gi, " ").replace(/\s+/g, " ").trim();
 }
 
 // src/write-locales.ts
@@ -9933,11 +10535,6 @@ function applyField(entries, key, source, fieldValue) {
   };
   return fieldValue === void 0 ? "untranslated" : "translated";
 }
-function sortKeys(obj) {
-  return Object.fromEntries(
-    Object.entries(obj).sort(([a], [b]) => a.localeCompare(b))
-  );
-}
 async function writeLocales(options) {
   const roseyDir = options.roseyDir ?? "rosey";
   const dest = options.dest;
@@ -9946,8 +10543,8 @@ async function writeLocales(options) {
     process.exit(1);
   }
   let locales = options.locales;
-  const baseJsonPath = import_node_path8.default.join(roseyDir, "base.json");
-  const baseJsonRaw = await import_node_fs6.default.promises.readFile(baseJsonPath, "utf-8").catch(() => {
+  const baseJsonPath = import_node_path9.default.join(roseyDir, "base.json");
+  const baseJsonRaw = await import_node_fs8.default.promises.readFile(baseJsonPath, "utf-8").catch(() => {
     console.error(
       `RCC: Could not read ${baseJsonPath}. Run rosey generate first.`
     );
@@ -9958,13 +10555,13 @@ async function writeLocales(options) {
   const fields = await collectFieldTranslations(dest, keys, options.separator);
   const stripMarkers = async () => {
     for (const [file, html] of fields.strippedPages) {
-      await import_node_fs6.default.promises.writeFile(file, html);
+      await import_node_fs8.default.promises.writeFile(file, html);
     }
   };
-  const localesDir = import_node_path8.default.join(roseyDir, "locales");
-  await import_node_fs6.default.promises.mkdir(localesDir, { recursive: true });
+  const localesDir = import_node_path9.default.join(roseyDir, "locales");
+  await import_node_fs8.default.promises.mkdir(localesDir, { recursive: true });
   if (!locales || locales.length === 0) {
-    const files = await import_node_fs6.default.promises.readdir(localesDir);
+    const files = await import_node_fs8.default.promises.readdir(localesDir);
     locales = files.filter((f) => f.endsWith(".json") && !f.endsWith(".urls.json")).map((f) => f.replace(/\.json$/, ""));
     if (locales.length === 0) {
       console.warn(
@@ -9975,10 +10572,10 @@ async function writeLocales(options) {
     }
   }
   for (const locale of locales) {
-    const localePath = import_node_path8.default.join(localesDir, `${locale}.json`);
+    const localePath = import_node_path9.default.join(localesDir, `${locale}.json`);
     let existing = {};
     try {
-      const raw = await import_node_fs6.default.promises.readFile(localePath, "utf-8");
+      const raw = await import_node_fs8.default.promises.readFile(localePath, "utf-8");
       existing = JSON.parse(raw);
     } catch {
     }
@@ -10027,10 +10624,7 @@ async function writeLocales(options) {
         if (healOriginal(existing[key], normalizedOriginal)) healedCount++;
       }
     }
-    await import_node_fs6.default.promises.writeFile(
-      localePath,
-      JSON.stringify(sortKeys(existing), null, 2)
-    );
+    await writeLocaleFile(localePath, existing);
     const removedMsg = options.keepUnused ? `${unusedKeys.length} unused kept` : `${unusedKeys.length} removed`;
     const healedMsg = healedCount > 0 ? `, ${healedCount} healed` : "";
     console.log(
@@ -10050,17 +10644,17 @@ async function writeLocales(options) {
   }
   await stripMarkers();
   const manifest = { locales };
-  const rccDir = import_node_path8.default.join(dest, "_rcc");
-  await import_node_fs6.default.promises.mkdir(rccDir, { recursive: true });
-  const manifestPath = import_node_path8.default.join(rccDir, "locales.json");
-  await import_node_fs6.default.promises.writeFile(manifestPath, JSON.stringify(manifest));
+  const rccDir = import_node_path9.default.join(dest, "_rcc");
+  await import_node_fs8.default.promises.mkdir(rccDir, { recursive: true });
+  const manifestPath = import_node_path9.default.join(rccDir, "locales.json");
+  await import_node_fs8.default.promises.writeFile(manifestPath, JSON.stringify(manifest));
   console.log(`RCC: Wrote locale manifest \u2192 ${manifestPath}`);
   await validateDataConfig(locales, roseyDir);
 }
 async function readCCConfig() {
   for (const { file } of CC_CONFIG_FILES) {
     try {
-      const raw = await import_node_fs6.default.promises.readFile(file, "utf-8");
+      const raw = await import_node_fs8.default.promises.readFile(file, "utf-8");
       return { raw, path: file };
     } catch {
     }
@@ -10089,7 +10683,7 @@ async function validateDataConfig(locales, roseyDir) {
 }
 
 // src/cli/write-locales.ts
-async function run3(argv) {
+async function run5(argv) {
   let source;
   let locales;
   let dest;
@@ -10112,7 +10706,7 @@ async function run3(argv) {
     }
   }
   const rosey = resolveRoseyConfig();
-  const roseyDir = source ?? (rosey.localesDir ? import_node_path9.default.dirname(rosey.localesDir) : void 0) ?? "rosey";
+  const roseyDir = resolveRoseyDir(source, rosey);
   const resolvedLocales = locales ?? rosey.languages;
   const resolvedDest = dest ?? rosey.source;
   if (!resolvedDest) {
@@ -10132,13 +10726,15 @@ async function run3(argv) {
 
 // src/cli/index.ts
 var COMMANDS = {
-  "write-locales": run3,
+  "write-locales": run5,
+  "prepare-translations": run4,
+  "merge-translations": run3,
   "install-client": run2,
   init: run
 };
 function printUsage() {
   console.log(
-    "Usage: rosey-cloudcannon-connector <command> [options]\n\nCommands:\n  init            Setup wizard for Rosey + CloudCannon (interactive or headless)\n  write-locales   Write/update locale files from Rosey base.json\n  install-client  Copy the browser client into your build output (non-bundled SSGs)\n\nRun rosey-cloudcannon-connector <command> --help for command-specific options.\n"
+    "Usage: rosey-cloudcannon-connector <command> [options]\n\nCommands:\n  init                  Setup wizard for Rosey + CloudCannon (interactive or headless)\n  write-locales         Write/update locale files from Rosey base.json\n  prepare-translations  Collect a locale's entries that need translating into a task file\n  merge-translations    Merge a filled-in task file into its locale file\n  install-client        Copy the browser client into your build output (non-bundled SSGs)\n\nRun rosey-cloudcannon-connector <command> --help for command-specific options.\n"
   );
 }
 var args = process.argv.slice(2);
