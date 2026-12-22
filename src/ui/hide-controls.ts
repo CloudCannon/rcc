@@ -23,7 +23,9 @@ export function injectHideControlsStyle(): void {
 	document.head.appendChild(style);
 }
 
-/** Toggle the page-wide flag that activates the control-hiding CSS. */
-export function setLocaleControlsHidden(active: boolean): void {
-	document.documentElement.toggleAttribute("data-rcc-locale-active", active);
+/** Set the active locale on <html>, which activates the control-hiding CSS; null clears it. */
+export function setLocaleControlsHidden(locale: string | null): void {
+	const root = document.documentElement;
+	if (locale) root.setAttribute("data-rcc-locale-active", locale);
+	else root.removeAttribute("data-rcc-locale-active");
 }

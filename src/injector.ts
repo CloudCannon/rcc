@@ -177,7 +177,7 @@ function teardownEditors(): void {
 
 	// Runs at the start of every switch: restores CC's editing chrome. A
 	// real-locale switch re-hides it after the clone swap.
-	setLocaleControlsHidden(false);
+	setLocaleControlsHidden(null);
 
 	if (state.reconcileObserver) {
 		state.reconcileObserver.disconnect();
@@ -324,7 +324,7 @@ async function switchLocaleInner(
 	// Marks the translatable region so the control-hiding CSS can scope outlines
 	// to it (works for [data-rcc] or the `main` fallback).
 	clone.setAttribute("data-rcc-translation-root", "");
-	setLocaleControlsHidden(true);
+	setLocaleControlsHidden(locale);
 	log(`Swapped in clean translation container${rtl ? " (dir=rtl)" : ""}`);
 
 	// --- Track elements in the clone and set up editors ---------------------

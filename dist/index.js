@@ -801,8 +801,10 @@ function injectHideControlsStyle() {
 ${hide_controls_default}`;
   document.head.appendChild(style);
 }
-function setLocaleControlsHidden(active) {
-  document.documentElement.toggleAttribute("data-rcc-locale-active", active);
+function setLocaleControlsHidden(locale) {
+  const root = document.documentElement;
+  if (locale) root.setAttribute("data-rcc-locale-active", locale);
+  else root.removeAttribute("data-rcc-locale-active");
 }
 
 // src/ui/switcher.ts
@@ -1454,7 +1456,7 @@ function teardownEditors() {
   log(
     `teardownEditors: translationContainer=${!!state.translationContainer}, originalContainer=${!!state.originalContainer}, tracked=${tracked.length}`
   );
-  setLocaleControlsHidden(false);
+  setLocaleControlsHidden(null);
   if (state.reconcileObserver) {
     state.reconcileObserver.disconnect();
     state.reconcileObserver = null;
@@ -1554,7 +1556,7 @@ async function switchLocaleInner(locale, myGeneration) {
   container.replaceWith(clone);
   state.translationContainer = clone;
   clone.setAttribute("data-rcc-translation-root", "");
-  setLocaleControlsHidden(true);
+  setLocaleControlsHidden(locale);
   log(`Swapped in clean translation container${rtl ? " (dir=rtl)" : ""}`);
   trackElements(clone);
   if (tracked.length === 0) {
