@@ -13,7 +13,7 @@ SEO_options:
   description:
 draft: false
 ---
-Rosey locale files are designed to be AI-friendly. Their flat JSON structure, predictable three-field entries, and namespace-rich keys make them an ideal target for automated translation — whether through an AI coding agent, a custom script, or a manual LLM workflow.
+Rosey locale files are designed to be AI-friendly. Their flat JSON structure, predictable entries, and namespace-rich keys make them an ideal target for automated translation — whether through an AI coding agent, a custom script, or a manual LLM workflow.
 
 ## Why Locale Files Work Well with AI
 
@@ -25,7 +25,7 @@ When `write-locales` creates a new entry, it sets `value` to the English origina
 
 ### Stale detection built in
 
-Each entry carries three fields:
+Each entry carries these fields:
 
 ```json
 {
@@ -59,7 +59,7 @@ Agent skills guide an AI coding assistant through the translation process. Add t
 npx skills add CloudCannon/agent-skills --all
 ```
 
-The `translate-multilingual` skill walks the agent through reading the locale file, classifying entries, translating in context-aware batches, and writing back valid JSON — and covers split-by-directory content collections in the same skill.
+The `translate-site` skill walks the agent through reading the locale file, classifying entries, translating in context-aware batches, and writing back valid JSON — and covers split-by-directory content collections in the same skill.
 
 With the skill installed, tell your AI assistant:
 
@@ -69,38 +69,44 @@ The agent reads the skill, follows the procedure, and translates only what's nee
 
 ### 2. Custom script
 
-Use the `write-locales` programmatic API as a baseline and add your own translation step. For example, calling an external translation API to fill in untranslated entries:
+To translate with your own script, such as one calling a translation API, let [`prepare-translations` and `merge-translations`](/docs/translation-commands/) handle the locale file. Your script only fills in the values between them:
 
-```typescript
-import { writeLocales } from "rosey-cloudcannon-connector/write-locales";
-import { readFileSync, writeFileSync } from "fs";
+```javascript
+// scripts/translate.mjs
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-// 1. Sync locale files with base.json
-await writeLocales({ roseyDir: "rosey", locales: ["fr"], dest: "dist" });
+const locale = "fr";
+const taskFile = `rosey/.rcc/translation-task-${locale}.json`;
+const rcc = (command) =>
+  execFileSync("npx", ["rosey-cloudcannon-connector", command, "--locale", locale], {
+    stdio: "inherit",
+  });
 
-// 2. Load the locale file
-const localePath = "rosey/locales/fr.json";
-const locale = JSON.parse(readFileSync(localePath, "utf-8"));
+// 1. Collect the entries that need translating
+rcc("prepare-translations");
 
-// 3. Find untranslated entries
-const untranslated = Object.entries(locale).filter(
-  ([, entry]) => entry.value === entry.original
-);
+// With nothing to translate, there's no task file
+if (existsSync(taskFile)) {
+  const task = JSON.parse(readFileSync(taskFile, "utf-8"));
 
-// 4. Translate via your preferred API/LLM
-for (const [key, entry] of untranslated) {
-  const translated = await yourTranslationAPI(entry.original, "en", "fr");
-  entry.value = translated;
+  // 2. Translate them with your preferred API or LLM
+  for (const entry of Object.values(task.untranslated)) {
+    entry.value = await yourTranslationAPI(entry.original, "en", locale);
+  }
+  for (const entry of Object.values(task.stale)) {
+    entry.value = await yourTranslationAPI(entry.new_original, "en", locale);
+  }
+  writeFileSync(taskFile, JSON.stringify(task, null, 2));
+
+  // 3. Put the translations in the locale file
+  rcc("merge-translations");
 }
-
-// 5. Write back
-const sorted = Object.fromEntries(
-  Object.entries(locale).sort(([a], [b]) => a.localeCompare(b))
-);
-writeFileSync(localePath, JSON.stringify(sorted, null, 2) + "\n");
 ```
 
-This can run in a postbuild hook, a CI step, or a standalone script. For non-AI external services (machine translation APIs, TMS platforms) and CI automation patterns, see [External Integrations](/docs/integrations/).
+This covers new text, text whose source has changed, and text that stays the same in every language. The `reused` entries already have a value, so the script leaves them alone.
+
+Run it after `write-locales`, in a postbuild hook, a CI step or by hand. For machine translation APIs, TMS platforms and CI automation patterns, see [External Integrations](/docs/integrations/).
 
 ### 3. Manual LLM workflow
 
@@ -134,7 +140,7 @@ Agent skills for AI coding assistants are maintained in [CloudCannon/agent-skill
 | Skill | Purpose |
 |-------|---------|
 | `make-site-multilingual` | Get a site Rosey-ready (with the RCC as an optional visual-editing layer); also covers migrating from an existing i18n system and upgrading from RCC v1 to v2 |
-| `translate-multilingual` | Translate Rosey locale files (untranslated + stale entries) and split-by-directory content collections with AI |
+| `translate-site` | Translate Rosey locale files (untranslated + stale entries) and split-by-directory content collections with AI |
 
 Install them with:
 

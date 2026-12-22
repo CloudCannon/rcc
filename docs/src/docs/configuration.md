@@ -72,6 +72,45 @@ The lookup order is: `[data-rcc]` then `<main>`. If neither exists, the connecto
 - Content **outside** the boundary is untouched during locale switching
 - Rosey still translates everything with `data-rosey` at build time, regardless of the boundary — the boundary only matters for the Visual Editor experience
 
+## Styling the locale view
+
+While a translation is showing, the connector sets two attributes you can use in your CSS. Don't set them yourself.
+
+| Attribute | Where | Value |
+| --- | --- | --- |
+| `data-rcc-locale-active` | `<html>` | The code of the locale showing, such as `fr`. Removed when the editor switches back to Original |
+| `data-rcc-translation-root` | The [snapshot boundary](#snapshot-boundary) | Empty |
+
+One use is a note for editors, shown only in the locale view. This one is on a listing page whose posts can't be translated there:
+
+```html
+<p class="editor-note">These posts are translated in their own collections.</p>
+<p class="editor-note editor-note-fr">Edit French posts in the Blog (Français) collection.</p>
+```
+
+```css
+.editor-note {
+  display: none;
+}
+
+/* Any locale */
+html[data-rcc-locale-active] .editor-note:not(.editor-note-fr),
+/* French only */
+html[data-rcc-locale-active="fr"] .editor-note-fr {
+  display: block;
+}
+```
+
+The attributes only exist in the Visual Editor, so visitors never see the notes. The text is still in the page's HTML, so leave it out of anything that reads it, such as a search index.
+
+### Site JavaScript in the locale view
+
+The locale view shows a copy of the content inside the boundary, and the copy has no event listeners. A carousel or menu that your scripts set up on page load won't respond while a translation is showing. The live site isn't affected.
+
+The copy also keeps any "already initialised" marker your scripts leave on an element, such as `data-initialized="true"`. A script that checks for one will skip the copy.
+
+Custom elements and listeners on `document` keep working, so prefer those for components inside the boundary.
+
 ## Per-page locale exclusion
 
 To hide specific locales from the switcher on certain pages, add `data-rcc-exclude` to the boundary element:

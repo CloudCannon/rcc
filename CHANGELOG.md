@@ -2,6 +2,70 @@
 
 All notable changes to the Rosey CloudCannon Connector are documented here.
 
+## v2.1.0 (Unreleased)
+
+### Update your postbuild
+
+`init` now writes `rm -rf ./_untranslated_site` before the `mv` in
+`.cloudcannon/postbuild`. Existing sites need to add it by hand:
+
+```bash
+rm -rf ./_untranslated_site
+mv ./dist ./_untranslated_site
+```
+
+Without it, a second build in the same folder puts the new site inside the old
+copy, and Rosey builds from the old one.
+
+### Added
+
+- **`prepare-translations` and `merge-translations`.** The first collects the
+  entries of a locale file that need translating into a small task file. An AI
+  agent, a script or a person fills in the values, and the second puts them back.
+  Neither translates anything itself. See
+  [prepare-translations & merge-translations](https://rosey.cc/docs/translation-commands/).
+- **`_kept_original`.** `merge-translations` adds this to an entry whose
+  translation is deliberately the same as the original, such as a brand name, so
+  it isn't offered again until its source changes.
+- **Translation fields.** Text that can't be edited on the page, such as a
+  `<title>` or alt text, can be translated in its own content field. A component
+  puts the field's values on the element as `data-rosey-value` or
+  `data-rosey-value-attrs`, and `write-locales` copies them into the locale files,
+  labelled `_from_field`. See
+  [Text with its own translation field](https://rosey.cc/docs/write-locales/#text-with-its-own-translation-field).
+- **`data-rcc-locale-active` carries the locale code**, such as
+  `<html data-rcc-locale-active="fr">`, so CSS can target one language. It and
+  `data-rcc-translation-root` are now documented. See
+  [Styling the locale view](https://rosey.cc/docs/configuration/#styling-the-locale-view).
+
+### Changed
+
+- **`init` no longer offers to add a Locales collection.** `--collection` and
+  `--no-collection` are ignored without an error. You can still
+  [add one by hand](https://rosey.cc/docs/configuration/#editing-locale-files-as-a-collection).
+- **`init` only changes the lines it needs to** in a YAML CloudCannon config. If it
+  can't edit the file safely, it leaves it alone and prints what to add.
+- `init` links to the [SSG Setup](https://rosey.cc/docs/ssg-setup/) page in its
+  next steps.
+- The [`init` docs](https://rosey.cc/docs/init/) say to move steps that read the
+  finished site, such as Pagefind, below the Rosey commands.
+
+### Fixed
+
+- **Keys on elements with their own root or namespace.** The Visual Editor ignored
+  `data-rosey-root` or `data-rosey-ns` in some positions, such as on the
+  `data-rosey` element itself, so it looked for a different key from the one Rosey
+  generated. It now resolves keys as Rosey does.
+- **Empty elements** no longer get a yellow outline in the locale view.
+- **YAML in the Rosey config.** A comment after a list item, such as
+  `- fr # French`, was read as part of the locale code.
+- **YAML in `init`:**
+  - Quoted paths came out broken when `init` removed `source`, and paths nested
+    inside a collection's settings were changed too.
+  - An inline `data_config: {}` led to a second `data_config` being added.
+  - A `source` with a comment after it wasn't detected.
+  - A `locales_<code>` key elsewhere in the file made `init` skip that locale.
+
 ## v2.0.1 (August 6, 2026)
 
 ### Fixed

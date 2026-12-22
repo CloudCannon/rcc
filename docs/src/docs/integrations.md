@@ -35,7 +35,14 @@ The three fields give any tool enough context to act:
 - **`original !== _base_original`** → stale (source text changed since last translation)
 - **`value !== original` and `original === _base_original`** → translated and up to date (leave it alone)
 
-This is the entire interface. Any script that can read JSON, make decisions based on these three fields, and write JSON back is a valid integration.
+Any script that can read JSON, make decisions based on these three fields, and write JSON back is a valid integration.
+
+Two optional fields mark entries a translation script should skip:
+
+- **`_from_field`** → the translation comes from [its own content field](/docs/write-locales/#text-with-its-own-translation-field), and the next build overwrites any change made here
+- **`_kept_original`** → [deliberately the same as the original](/docs/translation-commands/#text-that-stays-the-same), so skip it while `value === original` and it isn't stale
+
+[`prepare-translations` and `merge-translations`](/docs/translation-commands/) apply all of these rules for you.
 
 A plain `!==` is enough for the stale check: `write-locales` converges `original` and `_base_original` on one serialization, so the comparison doesn't trip on whitespace or markup style. See [Serialization](/docs/stale-translations/#serialization).
 
@@ -72,7 +79,7 @@ npx rosey build --source _untranslated_site --dest dist --default-language en --
 
 ### Before `write-locales`
 
-Pull translations from an external source into the locale files first, then let `write-locales` run. On entries it finds, `write-locales` adds no keys, never touches `value`, and updates `_base_original` — so externally-provided translations survive the sync. It may rewrite `original` when the source says the same thing in a different serialization (see [Serialization](/docs/stale-translations/#serialization)), which changes the spelling of the anchor, never its content.
+Pull translations from an external source into the locale files first, then let `write-locales` run. On entries it finds, `write-locales` leaves `value` alone and updates `_base_original` — so externally-provided translations survive the sync. The exception is text with [its own translation field](/docs/write-locales/#text-with-its-own-translation-field), where a filled-in field always wins. It may rewrite `original` when the source says the same thing in a different serialization (see [Serialization](/docs/stale-translations/#serialization)), which changes the spelling of the anchor, never its content.
 
 ```bash
 #!/usr/bin/env bash
@@ -97,6 +104,8 @@ Keep `npx rosey-cloudcannon-connector install-client` in your postbuild regardle
 
 A generic pattern for filling untranslated entries via an external API. This works with any translation service — swap `translateBatch()` for your provider's SDK.
 
+This version reads the locale files directly, for full control. For a shorter script that leaves the locale file to the connector, see [Custom script](/docs/ai-translation/#2-custom-script).
+
 ```javascript
 // scripts/translate-empty-values.mjs
 import { readFileSync, writeFileSync, readdirSync } from "fs";
@@ -115,7 +124,8 @@ for (const file of readdirSync(LOCALES_DIR)) {
 
   // Collect untranslated and stale entries
   const toTranslate = Object.entries(locale).filter(([, entry]) => {
-    const untranslated = entry.value === entry.original;
+    if (entry._from_field) return false; // translated in its own field
+    const untranslated = entry.value === entry.original && !entry._kept_original;
     const stale = entry.original !== entry._base_original;
     return untranslated || stale;
   });
@@ -135,7 +145,7 @@ for (const file of readdirSync(LOCALES_DIR)) {
   const sorted = Object.fromEntries(
     Object.entries(locale).sort(([a], [b]) => a.localeCompare(b))
   );
-  writeFileSync(path, JSON.stringify(sorted, null, 2) + "\n");
+  writeFileSync(path, JSON.stringify(sorted, null, 2));
   console.log(`Translated ${toTranslate.length} entries in ${file}`);
 }
 ```

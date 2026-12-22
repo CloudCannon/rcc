@@ -240,7 +240,7 @@ If you roll your own workflow, here's what the connector expects:
 
 1. **A flat JSON object** for each locale, keyed by Rosey translation keys (matching the keys in `base.json`)
 2. **Each entry must have `original` and `value` fields** — these are standard Rosey locale fields (see the [Rosey docs](https://rosey.app/docs/))
-3. **Each entry should have a `_base_original` field** if you want [stale translation detection](/docs/stale-translations/). This is the only field not native to Rosey — it stores the current source text so the connector can detect when the original has changed since the translation was last reviewed. Without it, stale detection is skipped for that entry.
+3. **Each entry should have a `_base_original` field** if you want [stale translation detection](/docs/stale-translations/). It isn't native to Rosey — it stores the current source text so the connector can detect when the original has changed since the translation was last reviewed. Without it, stale detection is skipped for that entry.
 4. **A locale manifest** at `{dest}/_rcc/locales.json` — a JSON object with a `locales` array (see [Manifest format](#manifest-format) above): `{ "locales": ["fr", "de"] }`
 5. **Matching `data_config` entries** in `cloudcannon.config.yml` following the `locales_{code}` naming convention
 

@@ -2,7 +2,7 @@
 
 Full documentation: **[rosey.cc](https://rosey.cc/)**
 
-Client-side locale switching for [Rosey](https://rosey.app/) translations in [CloudCannon's](https://cloudcannon.com/) Visual Editor.
+Edit and manage [Rosey](https://rosey.app/) translations in [CloudCannon](https://cloudcannon.com/): a Visual Editor locale switcher, plus commands for syncing locale files and preparing and merging translations.
 
 The connector auto-detects all `data-rosey` tagged elements on the page, injects a floating locale switcher, and creates inline editors connected to your locale data files through CloudCannon's live editing API — no server-side conditionals or component refactoring required.
 
@@ -21,7 +21,15 @@ The connector auto-detects all `data-rosey` tagged elements on the page, injects
 npm install rosey-cloudcannon-connector
 ```
 
-The package ships a **client-side injector** (auto-runs in the Visual Editor) and three **CLI tools** (`init`, `write-locales`, `install-client`). **Agent skills** for AI-assisted translation and setup are maintained separately in [CloudCannon/agent-skills](https://github.com/CloudCannon/agent-skills).
+The package ships a **client-side injector** (auto-runs in the Visual Editor) and five **CLI commands**:
+
+- `init`: set up Rosey and the connector on a site
+- `write-locales`: sync the locale files with the built site
+- `prepare-translations`: collect the text that needs translating into a task file
+- `merge-translations`: put the finished translations back into the locale file
+- `install-client`: copy the browser client into the build output
+
+**Agent skills** for AI-assisted translation and setup are maintained separately in [CloudCannon/agent-skills](https://github.com/CloudCannon/agent-skills).
 
 ## Quick Start
 
@@ -113,6 +121,13 @@ On Astro and other bundled frameworks you can import the bare specifier `rosey-c
 | `data-rcc-verbose`           | Any element           | Enable verbose console logging                                                                   |
 
 
+The connector sets these itself while a translation is showing. Use them for styling only — see [Styling the locale view](https://rosey.cc/docs/configuration/#styling-the-locale-view).
+
+| Attribute                         | Where             | Purpose                                |
+| --------------------------------- | ----------------- | -------------------------------------- |
+| `data-rcc-locale-active="{code}"` | `<html>`          | The locale showing                     |
+| `data-rcc-translation-root`       | Snapshot boundary | The content being shown in that locale |
+
 ## Bookshop Compatibility
 
 Sites using [Bookshop](https://github.com/CloudCannon/bookshop) for component-based live editing work out of the box. The connector automatically detects Bookshop's live-editing markers and pauses its re-rendering cycle during locale view, preventing conflicts between Bookshop's component rendering and the connector's inline translation editors. Switching back to "Original" fully restores Bookshop live editing.
@@ -120,6 +135,16 @@ Sites using [Bookshop](https://github.com/CloudCannon/bookshop) for component-ba
 ## AI-Powered Translation
 
 Rosey locale files are flat JSON with a predictable three-field structure per entry (`original`, `value`, `_base_original`). This makes them ideal for AI translation — untranslated entries are instantly detectable (`value === original`), stale entries are flagged (`original !== _base_original`), and already-translated content is left untouched. No wasted tokens, reviewable diffs, idempotent runs.
+
+Two commands handle the locale file for an agent, a script or a person. `prepare-translations` collects the text that needs work into a small task file, and `merge-translations` puts the finished translations back:
+
+```bash
+npx rosey-cloudcannon-connector prepare-translations --locale fr
+# fill in each "value" in rosey/.rcc/translation-task-fr.json
+npx rosey-cloudcannon-connector merge-translations --locale fr
+```
+
+Neither command translates anything itself. See [prepare-translations & merge-translations](https://rosey.cc/docs/translation-commands/).
 
 Agent skills that guide AI coding assistants through translation and setup workflows live in [CloudCannon/agent-skills](https://github.com/CloudCannon/agent-skills). Add them to your project:
 

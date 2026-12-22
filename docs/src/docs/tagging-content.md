@@ -209,11 +209,11 @@ Tagging the region means the translation value is the region's full inner HTML, 
 
 ## Key namespacing
 
-Rosey keys can be namespaced using parent element attributes. The connector walks up the DOM from each `data-rosey` element, collecting namespace segments to build a fully qualified key.
+Rosey keys can be namespaced with attributes on the `data-rosey` element itself or on any of its parents. The connector starts at the element and walks up the DOM, collecting namespace segments to build a fully qualified key.
 
 ### `data-rosey-ns`
 
-Adds a namespace segment to all child keys:
+Adds a namespace segment to the element's own key and all child keys:
 
 ```html
 <section data-rosey-ns="hero">
@@ -224,7 +224,7 @@ Adds a namespace segment to all child keys:
 
 ### `data-rosey-root`
 
-Sets the root prefix and stops further upward traversal:
+Sets the root prefix for the element's own key and all child keys, and stops further upward traversal:
 
 ```html
 <main data-rosey-root="index">
@@ -232,6 +232,19 @@ Sets the root prefix and stops further upward traversal:
     <h1 data-rosey="title">Welcome</h1>
     <!-- Resolved key: index:hero:title -->
   </section>
+</main>
+```
+
+### On the keyed element
+
+Both attributes work on the same element as `data-rosey`, so a single element doesn't need a wrapper. When both are on one element, the root comes first:
+
+```html
+<main data-rosey-root="index">
+  <h2 data-rosey-ns="features" data-rosey="heading">Features</h2>
+  <!-- Resolved key: index:features:heading -->
+  <p data-rosey-root="common" data-rosey-ns="cta" data-rosey="label">Sign up</p>
+  <!-- Resolved key: common:cta:label -->
 </main>
 ```
 
