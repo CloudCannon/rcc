@@ -94,6 +94,8 @@ export function buildPostbuildBlock(answers: WizardAnswers): string {
 	}
 
 	lines.push("");
+	// `mv` into an existing directory nests the build inside it.
+	lines.push("rm -rf ./_untranslated_site");
 	lines.push(`mv ./${buildDir} ./_untranslated_site`);
 	lines.push(
 		`npx rosey build --source _untranslated_site --dest ${buildDir} ${langFlag}${rootFlag ? ` ${rootFlag}` : ""} --exclusions "\\.(html?)$"`,

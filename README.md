@@ -78,6 +78,7 @@ data_config:
 npx rosey generate --source dist
 npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
 npx rosey-cloudcannon-connector install-client --dest dist
+rm -rf ./_untranslated_site
 mv ./dist ./_untranslated_site
 npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
 ```

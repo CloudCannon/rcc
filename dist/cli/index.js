@@ -213,6 +213,7 @@ function buildPostbuildBlock(answers) {
     );
   }
   lines.push("");
+  lines.push("rm -rf ./_untranslated_site");
   lines.push(`mv ./${buildDir} ./_untranslated_site`);
   lines.push(
     `npx rosey build --source _untranslated_site --dest ${buildDir} ${langFlag}${rootFlag ? ` ${rootFlag}` : ""} --exclusions "\\.(html?)$"`

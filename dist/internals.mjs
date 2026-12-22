@@ -1,6 +1,59 @@
-// src/cli/init/detect.ts
+// src/cli/init/actions.ts
+import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
+function buildPostbuildBlock(answers) {
+  const {
+    buildDir,
+    roseyDir,
+    locales,
+    useBuiltinWriteLocales,
+    contentAtRoot,
+    defaultLanguage,
+    bundledFramework
+  } = answers;
+  const langFlag = `--default-language ${defaultLanguage}`;
+  const rootFlag = contentAtRoot ? "--default-language-at-root" : "";
+  const lines = [];
+  if (useBuiltinWriteLocales) {
+    lines.push(`npx rosey generate --source ${buildDir}`);
+    lines.push(
+      `npx rosey-cloudcannon-connector write-locales --source ${roseyDir} --dest ${buildDir} --locales ${locales.join(",")}`
+    );
+  } else {
+    lines.push(`npx rosey generate --source ${buildDir}`);
+    lines.push("");
+    lines.push("# TODO: Replace with your custom locale generation script.");
+    lines.push("# Your script should:");
+    lines.push(`#   1. Read ${roseyDir}/base.json for translation keys`);
+    lines.push(
+      `#   2. Create/update locale files at ${roseyDir}/locales/{code}.json`
+    );
+    lines.push(
+      `#   3. Write a locale manifest object { "locales": [...] } to ${buildDir}/_rcc/locales.json`
+    );
+    lines.push(
+      `# npx rosey-cloudcannon-connector write-locales --source ${roseyDir} --dest ${buildDir}`
+    );
+  }
+  if (!bundledFramework) {
+    lines.push("");
+    lines.push(
+      `npx rosey-cloudcannon-connector install-client --dest ${buildDir}`
+    );
+  }
+  lines.push("");
+  lines.push("rm -rf ./_untranslated_site");
+  lines.push(`mv ./${buildDir} ./_untranslated_site`);
+  lines.push(
+    `npx rosey build --source _untranslated_site --dest ${buildDir} ${langFlag}${rootFlag ? ` ${rootFlag}` : ""} --exclusions "\\.(html?)$"`
+  );
+  return lines.join("\n");
+}
+
+// src/cli/init/detect.ts
+import fs2 from "fs";
+import path2 from "path";
 
 // src/cc-config-files.ts
 var CC_CONFIG_FILES = [
@@ -22,14 +75,14 @@ var LOCK_FILES = [
 ];
 function fileExists(filePath) {
   try {
-    return fs.statSync(filePath).isFile();
+    return fs2.statSync(filePath).isFile();
   } catch {
     return false;
   }
 }
 function dirExists(dirPath) {
   try {
-    return fs.statSync(dirPath).isDirectory();
+    return fs2.statSync(dirPath).isDirectory();
   } catch {
     return false;
   }
@@ -39,7 +92,7 @@ function detectProject(cwd = process.cwd()) {
   let ccConfigFormat = null;
   let ccSource = null;
   for (const candidate of CC_CONFIG_FILES) {
-    const full = path.join(cwd, candidate.file);
+    const full = path2.join(cwd, candidate.file);
     if (fileExists(full)) {
       ccConfigPath = full;
       ccConfigFormat = candidate.format;
@@ -48,7 +101,7 @@ function detectProject(cwd = process.cwd()) {
   }
   if (ccConfigPath) {
     try {
-      const raw = fs.readFileSync(ccConfigPath, "utf-8");
+      const raw = fs2.readFileSync(ccConfigPath, "utf-8");
       if (ccConfigFormat === "json") {
         const parsed = JSON.parse(raw);
         if (typeof parsed.source === "string") ccSource = parsed.source;
@@ -61,26 +114,26 @@ function detectProject(cwd = process.cwd()) {
   }
   let buildDir = null;
   for (const dir of BUILD_DIR_CANDIDATES) {
-    if (dirExists(path.join(cwd, dir))) {
+    if (dirExists(path2.join(cwd, dir))) {
       buildDir = dir;
       break;
     }
   }
   let packageManager = "npm";
   for (const lock of LOCK_FILES) {
-    if (fileExists(path.join(cwd, lock.file))) {
+    if (fileExists(path2.join(cwd, lock.file))) {
       packageManager = lock.pm;
       break;
     }
   }
-  const pkgPath = path.join(cwd, "package.json");
+  const pkgPath = path2.join(cwd, "package.json");
   const hasPackageJson = fileExists(pkgPath);
   let roseyInstalled = false;
   let rccInstalled = false;
   let bundledFramework = null;
   if (hasPackageJson) {
     try {
-      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+      const pkg = JSON.parse(fs2.readFileSync(pkgPath, "utf-8"));
       const allDeps = {
         ...pkg.dependencies,
         ...pkg.devDependencies
@@ -91,16 +144,16 @@ function detectProject(cwd = process.cwd()) {
     } catch {
     }
   }
-  const postbuildPath = path.join(cwd, ".cloudcannon", "postbuild");
+  const postbuildPath = path2.join(cwd, ".cloudcannon", "postbuild");
   const postbuildExists = fileExists(postbuildPath);
   let postbuildContent = null;
   if (postbuildExists) {
     try {
-      postbuildContent = fs.readFileSync(postbuildPath, "utf-8");
+      postbuildContent = fs2.readFileSync(postbuildPath, "utf-8");
     } catch {
     }
   }
-  const bookshopDetected = fileExists(path.join(cwd, "bookshop.config.cjs")) || dirExists(path.join(cwd, "_bookshop")) || dirExists(path.join(cwd, "component-library", "bookshop"));
+  const bookshopDetected = fileExists(path2.join(cwd, "bookshop.config.cjs")) || dirExists(path2.join(cwd, "_bookshop")) || dirExists(path2.join(cwd, "component-library", "bookshop"));
   return {
     ccConfigPath,
     ccConfigFormat,
@@ -118,8 +171,8 @@ function detectProject(cwd = process.cwd()) {
 }
 
 // src/install-client.ts
-import fs2 from "fs";
-import path2 from "path";
+import fs3 from "fs";
+import path3 from "path";
 var CLIENT_FILENAME = "client.mjs";
 async function installClient(options) {
   const { clientPath, dest } = options;
@@ -128,7 +181,7 @@ async function installClient(options) {
   }
   let destStat;
   try {
-    destStat = await fs2.promises.stat(dest);
+    destStat = await fs3.promises.stat(dest);
   } catch {
     throw new Error(
       `Build output directory "${dest}" does not exist. Run install-client after your site build, not before.`
@@ -138,23 +191,23 @@ async function installClient(options) {
     throw new Error(`Build output directory "${dest}" is not a directory.`);
   }
   try {
-    await fs2.promises.access(clientPath, fs2.constants.R_OK);
+    await fs3.promises.access(clientPath, fs3.constants.R_OK);
   } catch {
     throw new Error(
       `Could not read the client bundle at "${clientPath}". Reinstall rosey-cloudcannon-connector.`
     );
   }
-  const rccDir = path2.join(dest, "_rcc");
-  await fs2.promises.mkdir(rccDir, { recursive: true });
-  const outPath = path2.join(rccDir, CLIENT_FILENAME);
-  await fs2.promises.copyFile(clientPath, outPath);
+  const rccDir = path3.join(dest, "_rcc");
+  await fs3.promises.mkdir(rccDir, { recursive: true });
+  const outPath = path3.join(rccDir, CLIENT_FILENAME);
+  await fs3.promises.copyFile(clientPath, outPath);
   console.log(`RCC: Wrote client \u2192 ${outPath}`);
   return outPath;
 }
 
 // src/rosey-config.ts
-import fs3 from "fs";
-import path3 from "path";
+import fs4 from "fs";
+import path4 from "path";
 var CONFIG_FILES = ["rosey.yaml", "rosey.yml", "rosey.json"];
 function unquote(s) {
   return s.replace(/^(['"])([\s\S]*)\1$/, "$2");
@@ -222,10 +275,10 @@ function clean(c) {
 }
 function readConfigFile(cwd) {
   for (const file of CONFIG_FILES) {
-    const full = path3.join(cwd, file);
+    const full = path4.join(cwd, file);
     let raw;
     try {
-      raw = fs3.readFileSync(full, "utf-8");
+      raw = fs4.readFileSync(full, "utf-8");
     } catch {
       continue;
     }
@@ -235,7 +288,7 @@ function readConfigFile(cwd) {
       return {};
     }
   }
-  if (fs3.existsSync(path3.join(cwd, "rosey.toml"))) {
+  if (fs4.existsSync(path4.join(cwd, "rosey.toml"))) {
     console.warn(
       "RCC: found rosey.toml, which this tool doesn't read. Use rosey.yml/.yaml/.json, or pass values via flags."
     );
@@ -307,6 +360,7 @@ function normalizeSource(s) {
 }
 export {
   CLIENT_FILENAME,
+  buildPostbuildBlock,
   collapseSerializerNoise,
   detectProject,
   installClient,

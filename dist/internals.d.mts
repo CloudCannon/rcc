@@ -15,6 +15,19 @@ interface ProjectContext {
 }
 declare function detectProject(cwd?: string): ProjectContext;
 
+interface WizardAnswers {
+    locales: string[];
+    defaultLanguage: string;
+    useBuiltinWriteLocales: boolean;
+    contentAtRoot: boolean;
+    buildDir: string;
+    roseyDir: string;
+    ccSource: string | null;
+    bundledFramework: string | null;
+}
+
+declare function buildPostbuildBlock(answers: WizardAnswers): string;
+
 declare const CLIENT_FILENAME = "client.mjs";
 interface InstallClientOptions {
     /** The package's dist/index.mjs. Resolved by the caller, not here. */
@@ -143,4 +156,4 @@ declare global {
 
 declare function normalizeSource(s: string): string;
 
-export { CLIENT_FILENAME, collapseSerializerNoise, detectProject, installClient, normalizeSource, padBlockBoundaries, resolveRoseyConfig, resolveRoseyKey };
+export { CLIENT_FILENAME, buildPostbuildBlock, collapseSerializerNoise, detectProject, installClient, normalizeSource, padBlockBoundaries, resolveRoseyConfig, resolveRoseyKey };

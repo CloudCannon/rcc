@@ -119,13 +119,14 @@ npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
 
 # 3. Build the translated site (Rosey reads locale files and generates
 #    translated copies of every page)
+rm -rf ./_untranslated_site
 mv ./dist ./_untranslated_site
 npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
 ```
 
 ### Why `mv`?
 
-Rosey reads from a source directory and writes to a dest directory. Since both are `dist`, we rename the original to `_untranslated_site` first so Rosey has a clean source to read from and a fresh dest to write to.
+Rosey reads from a source directory and writes to a dest directory. Since both are `dist`, we rename the original to `_untranslated_site` first so Rosey has a clean source to read from and a fresh dest to write to. The `rm -rf` clears the copy left by an earlier local run, because `mv` into an existing directory would nest the new build inside it.
 
 ### Why `--exclusions`?
 
