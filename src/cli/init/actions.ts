@@ -313,35 +313,6 @@ function buildDataConfigYaml(
 		.join("\n");
 }
 
-function buildCollectionsConfigYaml(
-	answers: WizardAnswers,
-	indent: string,
-): string {
-	const lines = [
-		`${indent}locales:`,
-		`${indent}  path: ${answers.roseyDir}/locales`,
-		`${indent}  name: Locales`,
-		`${indent}  icon: translate`,
-		`${indent}  disable_add: true`,
-		`${indent}  disable_add_folder: true`,
-		`${indent}  disable_file_actions: true`,
-		`${indent}  _inputs:`,
-		`${indent}    value:`,
-		`${indent}      type: html`,
-		`${indent}      label: Translation`,
-		`${indent}      cascade: true`,
-		`${indent}    original:`,
-		`${indent}      hidden: true`,
-		`${indent}      cascade: true`,
-		`${indent}    _base_original:`,
-		`${indent}      disabled: true`,
-		`${indent}      hidden: false`,
-		`${indent}      label: Original Text`,
-		`${indent}      cascade: true`,
-	];
-	return lines.join("\n");
-}
-
 function buildDataConfigJson(answers: WizardAnswers): Record<string, unknown> {
 	const obj: Record<string, unknown> = {};
 	for (const locale of answers.locales) {
@@ -350,31 +321,6 @@ function buildDataConfigJson(answers: WizardAnswers): Record<string, unknown> {
 		};
 	}
 	return obj;
-}
-
-function buildCollectionsConfigJson(
-	answers: WizardAnswers,
-): Record<string, unknown> {
-	return {
-		locales: {
-			path: `${answers.roseyDir}/locales`,
-			name: "Locales",
-			icon: "translate",
-			disable_add: true,
-			disable_add_folder: true,
-			disable_file_actions: true,
-			_inputs: {
-				value: { type: "html", label: "Translation", cascade: true },
-				original: { hidden: true, cascade: true },
-				_base_original: {
-					disabled: true,
-					hidden: false,
-					label: "Original Text",
-					cascade: true,
-				},
-			},
-		},
-	};
 }
 
 /**
@@ -420,7 +366,6 @@ function hasLocaleEntry(content: string, locale: string): boolean {
 function updateYamlConfig(content: string, answers: WizardAnswers): string {
 	let result = content;
 
-	// ── data_config ──
 	const missingDataLocales = answers.locales.filter(
 		(l) => !hasLocaleEntry(result, l),
 	);
@@ -442,23 +387,6 @@ function updateYamlConfig(content: string, answers: WizardAnswers): string {
 		}
 	}
 
-	// ── collections_config (optional) ──
-	if (answers.exposeAsCollection) {
-		const hasCollection =
-			/^\s+locales:/m.test(result) && result.includes("collections_config");
-		if (!hasCollection) {
-			const collectionsEnd = findYamlBlockEnd(result, "collections_config");
-			const indent = detectIndent(result, "collections_config") || "  ";
-			const entry = buildCollectionsConfigYaml(answers, indent);
-
-			if (collectionsEnd === -1) {
-				result = `${result.trimEnd()}\ncollections_config:\n${entry}\n`;
-			} else {
-				result = `${result.slice(0, collectionsEnd)}${entry}\n${result.slice(collectionsEnd)}`;
-			}
-		}
-	}
-
 	return result;
 }
 
@@ -473,16 +401,6 @@ function updateJsonConfig(content: string, answers: WizardAnswers): string {
 		}
 	}
 
-	if (answers.exposeAsCollection) {
-		if (!config.collections_config) config.collections_config = {};
-		if (!config.collections_config.locales) {
-			Object.assign(
-				config.collections_config,
-				buildCollectionsConfigJson(answers),
-			);
-		}
-	}
-
 	return `${JSON.stringify(config, null, 2)}\n`;
 }
 
@@ -491,11 +409,6 @@ function buildFreshYamlConfig(answers: WizardAnswers): string {
 
 	lines.push("data_config:");
 	lines.push(buildDataConfigYaml(answers.locales, answers.roseyDir, "  "));
-
-	if (answers.exposeAsCollection) {
-		lines.push("collections_config:");
-		lines.push(buildCollectionsConfigYaml(answers, "  "));
-	}
 
 	return `${lines.join("\n")}\n`;
 }
@@ -511,10 +424,6 @@ export function updateCloudCannonConfig(
 		for (const locale of answers.locales) {
 			console.log(`     locales_${locale}:`);
 			console.log(`       path: ${answers.roseyDir}/locales/${locale}.json`);
-		}
-		if (answers.exposeAsCollection) {
-			console.log("\n   collections_config:");
-			console.log(buildCollectionsConfigYaml(answers, "     "));
 		}
 		return;
 	}
@@ -598,7 +507,7 @@ export function printInstructions(
 		console.log("   so the browser can't resolve a package name. The");
 		console.log("   postbuild's install-client step puts the file there.");
 	}
-	console.log("   See docs/ssg-setup.md.\n");
+	console.log("   See: https://rosey.cc/docs/ssg-setup/\n");
 
 	console.log("5. First run");
 	console.log("   Build your site, then run:");

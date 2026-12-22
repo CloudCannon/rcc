@@ -188,8 +188,6 @@ The `_inputs` settings control how each field appears in the editing interface:
 
 These are standard CloudCannon [`_inputs` options](https://cloudcannon.com/documentation/articles/how-to-choose-what-input-is-used-for-a-data-field/) and can be customized further to suit your workflow. The locale file is configured like any other data file in CloudCannon.
 
-> **Tip:** The [`init` wizard](/docs/init/) generates this config for you by default — pass `--no-collection` (or answer "no" to the prompt in interactive mode) if you don't want it.
-
 ### URL translation files
 
 Rosey generates `base.urls.json` and per-locale `*.urls.json` files for translating URL paths (e.g. `/about/` to `/a-propos/`). These are native [Rosey URL translation files](https://rosey.app/docs/), not connector files — the connector does not provide a visual UI for editing them.

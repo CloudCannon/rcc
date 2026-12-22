@@ -36,13 +36,11 @@ It runs interactively by default. Pass `--yes` to run headless, for CI and agent
 | `--no-write-locales` | Scaffold a placeholder for your own locale generation script instead |
 | `--content-at-root` | Serve the default language at root URLs (default) |
 | `--no-content-at-root` | Serve the default language under a locale prefix, with a redirect at the root |
-| `--collection` | Expose locale files as a browsable CloudCannon collection (default) |
-| `--no-collection` | Don't create a locales collection |
 | `-h, --help` | Show help |
 
 Locale codes are trimmed and lowercased, so `--locales "FR, de"` becomes `fr,de`.
 
-The paired `--x` / `--no-x` flags all default to the positive form. Passing `--write-locales`, `--content-at-root` or `--collection` explicitly is therefore a no-op — useful for being explicit in a CI script, but not required.
+The paired `--x` / `--no-x` flags all default to the positive form. Passing `--write-locales` or `--content-at-root` explicitly is therefore a no-op — useful for being explicit in a CI script, but not required.
 
 ### Where defaults come from
 
@@ -79,8 +77,7 @@ npx rosey-cloudcannon-connector init --yes \
   --default-language en \
   --build-dir dist \
   --rosey-dir rosey \
-  --no-content-at-root \
-  --no-collection
+  --no-content-at-root
 ```
 
 ## What it detects
@@ -146,7 +143,7 @@ data_config:
     path: rosey/locales/de.json
 ```
 
-Unless you pass `--no-collection`, it also adds a `locales` collection so editors can browse and edit the locale files as data files in the sidebar, with `value` typed as `html`, `original` hidden, and `_base_original` shown read-only. See [Editing locale files as a collection](/docs/configuration/#editing-locale-files-as-a-collection).
+To make the locale files browsable in the sidebar as well, see [Editing locale files as a collection](/docs/configuration/#editing-locale-files-as-a-collection).
 
 This step is additive and idempotent: existing `locales_*` entries and an existing `locales` collection are left as they are, so re-running `init` to add a locale won't disturb the others. With no CloudCannon config present, one is created. A `.cjs` config can't be modified programmatically, so the entries are printed for you to paste.
 

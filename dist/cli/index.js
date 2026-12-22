@@ -388,31 +388,6 @@ function buildDataConfigYaml(locales, roseyDir, indent) {
 ${indent}  path: ${roseyDir}/locales/${locale}.json`
   ).join("\n");
 }
-function buildCollectionsConfigYaml(answers, indent) {
-  const lines = [
-    `${indent}locales:`,
-    `${indent}  path: ${answers.roseyDir}/locales`,
-    `${indent}  name: Locales`,
-    `${indent}  icon: translate`,
-    `${indent}  disable_add: true`,
-    `${indent}  disable_add_folder: true`,
-    `${indent}  disable_file_actions: true`,
-    `${indent}  _inputs:`,
-    `${indent}    value:`,
-    `${indent}      type: html`,
-    `${indent}      label: Translation`,
-    `${indent}      cascade: true`,
-    `${indent}    original:`,
-    `${indent}      hidden: true`,
-    `${indent}      cascade: true`,
-    `${indent}    _base_original:`,
-    `${indent}      disabled: true`,
-    `${indent}      hidden: false`,
-    `${indent}      label: Original Text`,
-    `${indent}      cascade: true`
-  ];
-  return lines.join("\n");
-}
 function buildDataConfigJson(answers) {
   const obj = {};
   for (const locale of answers.locales) {
@@ -421,28 +396,6 @@ function buildDataConfigJson(answers) {
     };
   }
   return obj;
-}
-function buildCollectionsConfigJson(answers) {
-  return {
-    locales: {
-      path: `${answers.roseyDir}/locales`,
-      name: "Locales",
-      icon: "translate",
-      disable_add: true,
-      disable_add_folder: true,
-      disable_file_actions: true,
-      _inputs: {
-        value: { type: "html", label: "Translation", cascade: true },
-        original: { hidden: true, cascade: true },
-        _base_original: {
-          disabled: true,
-          hidden: false,
-          label: "Original Text",
-          cascade: true
-        }
-      }
-    }
-  };
 }
 function findYamlBlockEnd(content, key) {
   const regex = new RegExp(`^${key}:\\s*$`, "m");
@@ -491,23 +444,6 @@ ${newEntries}
 ${result.slice(blockEnd)}`;
     }
   }
-  if (answers.exposeAsCollection) {
-    const hasCollection = /^\s+locales:/m.test(result) && result.includes("collections_config");
-    if (!hasCollection) {
-      const collectionsEnd = findYamlBlockEnd(result, "collections_config");
-      const indent = detectIndent(result, "collections_config") || "  ";
-      const entry = buildCollectionsConfigYaml(answers, indent);
-      if (collectionsEnd === -1) {
-        result = `${result.trimEnd()}
-collections_config:
-${entry}
-`;
-      } else {
-        result = `${result.slice(0, collectionsEnd)}${entry}
-${result.slice(collectionsEnd)}`;
-      }
-    }
-  }
   return result;
 }
 function updateJsonConfig(content, answers) {
@@ -519,15 +455,6 @@ function updateJsonConfig(content, answers) {
       config.data_config[key] = value;
     }
   }
-  if (answers.exposeAsCollection) {
-    if (!config.collections_config) config.collections_config = {};
-    if (!config.collections_config.locales) {
-      Object.assign(
-        config.collections_config,
-        buildCollectionsConfigJson(answers)
-      );
-    }
-  }
   return `${JSON.stringify(config, null, 2)}
 `;
 }
@@ -535,10 +462,6 @@ function buildFreshYamlConfig(answers) {
   const lines = [];
   lines.push("data_config:");
   lines.push(buildDataConfigYaml(answers.locales, answers.roseyDir, "  "));
-  if (answers.exposeAsCollection) {
-    lines.push("collections_config:");
-    lines.push(buildCollectionsConfigYaml(answers, "  "));
-  }
   return `${lines.join("\n")}
 `;
 }
@@ -550,10 +473,6 @@ function updateCloudCannonConfig(ctx, answers) {
     for (const locale of answers.locales) {
       console.log(`     locales_${locale}:`);
       console.log(`       path: ${answers.roseyDir}/locales/${locale}.json`);
-    }
-    if (answers.exposeAsCollection) {
-      console.log("\n   collections_config:");
-      console.log(buildCollectionsConfigYaml(answers, "     "));
     }
     return;
   }
@@ -623,7 +542,7 @@ function printInstructions(answers, options) {
     console.log("   so the browser can't resolve a package name. The");
     console.log("   postbuild's install-client step puts the file there.");
   }
-  console.log("   See docs/ssg-setup.md.\n");
+  console.log("   See: https://rosey.cc/docs/ssg-setup/\n");
   console.log("5. First run");
   console.log("   Build your site, then run:");
   console.log(`     npx rosey generate --source ${buildDir}`);
@@ -819,8 +738,7 @@ function parseFlags(argv) {
     buildDir: void 0,
     roseyDir: void 0,
     useBuiltinWriteLocales: void 0,
-    contentAtRoot: void 0,
-    exposeAsCollection: void 0
+    contentAtRoot: void 0
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -842,15 +760,11 @@ function parseFlags(argv) {
       flags.contentAtRoot = true;
     } else if (arg === "--no-content-at-root") {
       flags.contentAtRoot = false;
-    } else if (arg === "--collection") {
-      flags.exposeAsCollection = true;
-    } else if (arg === "--no-collection") {
-      flags.exposeAsCollection = false;
     }
   }
   return flags;
 }
-var HELP_TEXT = "Usage: rosey-cloudcannon-connector init [options]\n\nSetup wizard for Rosey + CloudCannon. Runs interactively by default;\npass --yes to run headless (useful for CI and agent automation).\n\nOptions:\n  -y, --yes                  Skip all prompts, use flags/defaults\n  -l, --locales <codes>      Comma-separated locale codes (e.g. fr,de,es)\n                             Required in --yes mode\n      --default-language <c> Default/source language (default: en)\n  -b, --build-dir <dir>      Build output directory (default: auto-detect or dist)\n      --rosey-dir <dir>      Rosey source directory (default: rosey)\n      --write-locales        Use built-in write-locales (default)\n      --no-write-locales     Use a custom locale generation script\n      --content-at-root      Serve default language at root URLs (default)\n      --no-content-at-root   Serve default language under a locale prefix\n      --collection           Expose locales as a CloudCannon collection (default)\n      --no-collection        Don't create a locales collection\n  -h, --help                 Show this help message\n";
+var HELP_TEXT = "Usage: rosey-cloudcannon-connector init [options]\n\nSetup wizard for Rosey + CloudCannon. Runs interactively by default;\npass --yes to run headless (useful for CI and agent automation).\n\nOptions:\n  -y, --yes                  Skip all prompts, use flags/defaults\n  -l, --locales <codes>      Comma-separated locale codes (e.g. fr,de,es)\n                             Required in --yes mode\n      --default-language <c> Default/source language (default: en)\n  -b, --build-dir <dir>      Build output directory (default: auto-detect or dist)\n      --rosey-dir <dir>      Rosey source directory (default: rosey)\n      --write-locales        Use built-in write-locales (default)\n      --no-write-locales     Use a custom locale generation script\n      --content-at-root      Serve default language at root URLs (default)\n      --no-content-at-root   Serve default language under a locale prefix\n  -h, --help                 Show this help message\n";
 async function run(argv) {
   if (argv.includes("--help") || argv.includes("-h")) {
     console.log(HELP_TEXT);
@@ -904,7 +818,6 @@ async function run(argv) {
       defaultLanguage: flags.defaultLanguage ?? rosey.defaultLanguage ?? "en",
       useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
       contentAtRoot: flags.contentAtRoot ?? true,
-      exposeAsCollection: flags.exposeAsCollection ?? true,
       buildDir: flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist",
       roseyDir: flags.roseyDir ?? roseyDirDefault,
       ccSource: ctx.ccSource,
@@ -919,7 +832,6 @@ async function run(argv) {
       `  Write-locales: ${answers2.useBuiltinWriteLocales ? "built-in" : "custom"}`
     );
     console.log(`  Content at root: ${answers2.contentAtRoot}`);
-    console.log(`  Expose as collection: ${answers2.exposeAsCollection}`);
     console.log("");
     installDependencies(ctx);
     writePostbuild(ctx, answers2);
@@ -978,15 +890,6 @@ async function run(argv) {
       ]
     ) === "root";
   }
-  let exposeAsCollection;
-  if (flags.exposeAsCollection !== void 0) {
-    exposeAsCollection = flags.exposeAsCollection;
-  } else {
-    exposeAsCollection = await askConfirm(
-      "Expose locale files as a browsable data collection in CloudCannon?",
-      true
-    );
-  }
   const buildDir = await askText(
     "Build output directory?",
     flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist"
@@ -1000,7 +903,6 @@ async function run(argv) {
     defaultLanguage,
     useBuiltinWriteLocales,
     contentAtRoot,
-    exposeAsCollection,
     buildDir,
     roseyDir,
     ccSource: ctx.ccSource,

@@ -36,8 +36,7 @@ npx rosey-cloudcannon-connector init --yes \
   --default-language en \
   --build-dir dist \
   --rosey-dir rosey \
-  --content-at-root \
-  --collection
+  --content-at-root
 ```
 
 Run `npx rosey-cloudcannon-connector init --help` for the full list of flags, or see the [init CLI reference](/docs/init/) for what each one does, what the wizard detects, and everything it writes.

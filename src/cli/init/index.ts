@@ -17,7 +17,6 @@ export interface WizardAnswers {
 	defaultLanguage: string;
 	useBuiltinWriteLocales: boolean;
 	contentAtRoot: boolean;
-	exposeAsCollection: boolean;
 	buildDir: string;
 	roseyDir: string;
 	ccSource: string | null;
@@ -32,7 +31,6 @@ interface InitFlags {
 	roseyDir: string | undefined;
 	useBuiltinWriteLocales: boolean | undefined;
 	contentAtRoot: boolean | undefined;
-	exposeAsCollection: boolean | undefined;
 }
 
 function parseFlags(argv: string[]): InitFlags {
@@ -44,7 +42,6 @@ function parseFlags(argv: string[]): InitFlags {
 		roseyDir: undefined,
 		useBuiltinWriteLocales: undefined,
 		contentAtRoot: undefined,
-		exposeAsCollection: undefined,
 	};
 
 	for (let i = 0; i < argv.length; i++) {
@@ -70,10 +67,6 @@ function parseFlags(argv: string[]): InitFlags {
 			flags.contentAtRoot = true;
 		} else if (arg === "--no-content-at-root") {
 			flags.contentAtRoot = false;
-		} else if (arg === "--collection") {
-			flags.exposeAsCollection = true;
-		} else if (arg === "--no-collection") {
-			flags.exposeAsCollection = false;
 		}
 	}
 
@@ -95,8 +88,6 @@ const HELP_TEXT =
 	"      --no-write-locales     Use a custom locale generation script\n" +
 	"      --content-at-root      Serve default language at root URLs (default)\n" +
 	"      --no-content-at-root   Serve default language under a locale prefix\n" +
-	"      --collection           Expose locales as a CloudCannon collection (default)\n" +
-	"      --no-collection        Don't create a locales collection\n" +
 	"  -h, --help                 Show this help message\n";
 
 export async function run(argv: string[]): Promise<void> {
@@ -172,7 +163,6 @@ export async function run(argv: string[]): Promise<void> {
 			defaultLanguage: flags.defaultLanguage ?? rosey.defaultLanguage ?? "en",
 			useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
 			contentAtRoot: flags.contentAtRoot ?? true,
-			exposeAsCollection: flags.exposeAsCollection ?? true,
 			buildDir: flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist",
 			roseyDir: flags.roseyDir ?? roseyDirDefault,
 			ccSource: ctx.ccSource,
@@ -188,7 +178,6 @@ export async function run(argv: string[]): Promise<void> {
 			`  Write-locales: ${answers.useBuiltinWriteLocales ? "built-in" : "custom"}`,
 		);
 		console.log(`  Content at root: ${answers.contentAtRoot}`);
-		console.log(`  Expose as collection: ${answers.exposeAsCollection}`);
 		console.log("");
 
 		installDependencies(ctx);
@@ -261,16 +250,6 @@ export async function run(argv: string[]): Promise<void> {
 			)) === "root";
 	}
 
-	let exposeAsCollection: boolean;
-	if (flags.exposeAsCollection !== undefined) {
-		exposeAsCollection = flags.exposeAsCollection;
-	} else {
-		exposeAsCollection = await askConfirm(
-			"Expose locale files as a browsable data collection in CloudCannon?",
-			true,
-		);
-	}
-
 	const buildDir = await askText(
 		"Build output directory?",
 		flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist",
@@ -286,7 +265,6 @@ export async function run(argv: string[]): Promise<void> {
 		defaultLanguage,
 		useBuiltinWriteLocales,
 		contentAtRoot,
-		exposeAsCollection,
 		buildDir,
 		roseyDir,
 		ccSource: ctx.ccSource,
