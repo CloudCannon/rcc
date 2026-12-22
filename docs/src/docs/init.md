@@ -104,6 +104,8 @@ Installs whichever of `rosey` and `rosey-cloudcannon-connector` are missing, usi
 
 If no postbuild exists, `init` creates one with a shebang, executable. If one already exists, the Rosey commands are **appended** under a `# Rosey` comment — nothing already in the file is touched. In interactive mode you see the exact block first and confirm before it's written.
 
+Steps that read the finished site, such as Pagefind, have to run after `rosey build` or they only see the default language. `init` appends its commands to the end, so move those steps below them.
+
 A default run produces:
 
 ```bash
