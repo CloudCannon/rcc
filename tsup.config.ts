@@ -7,6 +7,8 @@ export default defineConfig([
 		dts: true,
 		target: "es2020",
 		splitting: false,
+		// Inlines stylesheets as strings, so the client stays a single file.
+		loader: { ".css": "text" },
 	},
 	{
 		entry: ["src/write-locales.ts"],

@@ -705,10 +705,9 @@ function resolveStale(t, file) {
   unmarkStaleElement(t);
 }
 
-// src/ui/hide-controls.ts
-var STYLE_ID = "rcc-hide-controls";
-var STALE_DASH = (angle) => `repeating-linear-gradient(${angle}, ${STALE_ACCENT} 0 6px, transparent 6px 10px, var(--ccve-color-sol, #f7c948) 10px 16px, transparent 16px 20px)`;
-var CSS = `
+// src/ui/hide-controls.css
+var hide_controls_default = `/* biome-ignore-all lint/complexity/noImportantStyles: has to beat CloudCannon's and the site's own styles */
+
 /* Hide all CC control gizmos while a locale is active. The overlay family is
    the Bookshop/data-cms-bind layer; RCC strips data-cms-bind and pauses
    Bookshop, so none of it belongs to the translation root \u2014 hide page-wide. */
@@ -722,11 +721,19 @@ html[data-rcc-locale-active] [class*="c-cloudcannon-editor-overlay"] {
 
 /* Remove CC outlines on editable regions OUTSIDE the translation root.
    Visual-only \u2014 the elements stay rendered so their text is not hidden. */
-html[data-rcc-locale-active] :is(
-	editable-text, editable-source, editable-image,
-	editable-component, editable-array-item, editable-snippet,
-	[data-editable="text"], [data-editable="source"], [data-editable="image"],
-	[data-editable="component"], [data-editable="array-item"]
+html[data-rcc-locale-active]
+:is(
+	editable-text,
+	editable-source,
+	editable-image,
+	editable-component,
+	editable-array-item,
+	editable-snippet,
+	[data-editable="text"],
+	[data-editable="source"],
+	[data-editable="image"],
+	[data-editable="component"],
+	[data-editable="array-item"]
 ):not([data-rcc-translation-root] *) {
 	outline: none !important;
 }
@@ -734,19 +741,42 @@ html[data-rcc-locale-active] :is(
 /* Outline the translatable regions (cleanClone stripped the markup CC's own
    CSS targets). Reuse CC's --ccve-* highlight vars to match its yellow
    highlighted state; hex fallbacks cover when those vars don't resolve here. */
-html[data-rcc-locale-active] [data-rcc-translation-root] [data-rosey]:not([data-rcc-ignore]):not([data-rcc-stale]):not([data-rcc-empty]) {
-	outline: var(--ccve-editable-outline-width, 2px) solid var(--ccve-color-sol, #f7c948) !important;
+html[data-rcc-locale-active] [data-rcc-translation-root]
+	[data-rosey]:not([data-rcc-ignore]):not([data-rcc-stale]):not(
+		[data-rcc-empty]
+	) {
+	outline: var(--ccve-editable-outline-width, 2px) solid
+		var(--ccve-color-sol, #f7c948) !important;
 	outline-offset: calc(var(--ccve-editable-outline-width, 2px) * -1) !important;
 }
 
 /* Out-of-date translations swap the solid yellow outline for the dashed ring.
+   An outline can only be one colour, so the ring is four edge gradients drawn
+   inside the box, like CC's own negative outline offset: grey dashes for "out of
+   date", CC's editable yellow for "still editable".
    No background fill \u2014 a tint has to sit behind the site's own text. One dash
    period per tile, repeated: the raster is size-independent, so every stale
    element on the page shares it however wide it is. */
-html[data-rcc-locale-active] [data-rcc-translation-root] [data-rosey][data-rcc-stale] {
-	background-image: ${STALE_DASH("90deg")}, ${STALE_DASH("90deg")}, ${STALE_DASH("180deg")}, ${STALE_DASH("180deg")} !important;
-	background-position: 0 0, 0 100%, 0 0, 100% 0 !important;
-	background-size: 20px 2px, 20px 2px, 2px 20px, 2px 20px !important;
+html[data-rcc-locale-active] [data-rcc-translation-root]
+	[data-rosey][data-rcc-stale] {
+	--rcc-stale-dash:
+		var(--rcc-stale-accent) 0 6px, transparent 6px 10px,
+		var(--ccve-color-sol, #f7c948) 10px 16px, transparent 16px 20px;
+	background-image:
+		repeating-linear-gradient(90deg, var(--rcc-stale-dash)),
+		repeating-linear-gradient(90deg, var(--rcc-stale-dash)),
+		repeating-linear-gradient(180deg, var(--rcc-stale-dash)),
+		repeating-linear-gradient(180deg, var(--rcc-stale-dash)) !important;
+	background-position:
+		0 0,
+		0 100%,
+		0 0,
+		100% 0 !important;
+	background-size:
+		20px 2px,
+		20px 2px,
+		2px 20px,
+		2px 20px !important;
 	background-repeat: repeat-x, repeat-x, repeat-y, repeat-y !important;
 }
 
@@ -758,11 +788,15 @@ html[data-rcc-locale-active] [data-rcc-translation-root] :is(li, dd, dt) > p {
 	margin-block: 0;
 }
 `;
+
+// src/ui/hide-controls.ts
+var STYLE_ID = "rcc-hide-controls";
 function injectHideControlsStyle() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = CSS;
+  style.textContent = `:root { --rcc-stale-accent: ${STALE_ACCENT}; }
+${hide_controls_default}`;
   document.head.appendChild(style);
 }
 function setLocaleControlsHidden(active) {
