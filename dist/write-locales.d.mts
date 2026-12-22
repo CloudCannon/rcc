@@ -5,6 +5,8 @@ interface WriteLocalesOptions {
     dest: string;
     /** When true, keys in the locale file that are not in base.json are preserved instead of deleted. Useful during migration to remap translations before cleanup. */
     keepUnused?: boolean;
+    /** Rosey's key separator. Defaults to `:`. */
+    separator?: string;
 }
 declare function writeLocales(options: WriteLocalesOptions): Promise<void>;
 

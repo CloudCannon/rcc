@@ -25,6 +25,8 @@ export interface LocaleEntry {
 	value: string;
 	/** Source text as of the last build; powers stale detection. RCC-only field. */
 	_base_original?: string;
+	/** `value` comes from a content field, rewritten on every build. RCC-only field. */
+	_from_field?: true;
 }
 
 /**

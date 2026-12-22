@@ -63,5 +63,6 @@ export async function run(argv: string[]): Promise<void> {
 		locales: resolvedLocales,
 		dest: resolvedDest,
 		keepUnused,
+		separator: rosey.separator,
 	});
 }

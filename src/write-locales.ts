@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CC_CONFIG_FILES } from "./cc-config-files";
+import { collectFieldTranslations } from "./field-translations";
 import { collapseSerializerNoise } from "./serializer-noise";
 import type { LocaleEntry } from "./types";
 
@@ -11,6 +12,8 @@ export interface WriteLocalesOptions {
 	dest: string;
 	/** When true, keys in the locale file that are not in base.json are preserved instead of deleted. Useful during migration to remap translations before cleanup. */
 	keepUnused?: boolean;
+	/** Rosey's key separator. Defaults to `:`. */
+	separator?: string;
 }
 
 interface BaseJsonKey {
@@ -53,6 +56,48 @@ function healOriginal(entry: LocaleEntry, source: string): boolean {
 	return true;
 }
 
+type FieldOutcome = "translated" | "untranslated" | "unmoved" | "pruned";
+
+/**
+ * Set a marked key's entry from its content field. An empty field shows the
+ * source, except over a translation that didn't come from a field ("unmoved").
+ */
+function applyField(
+	entries: Record<string, LocaleEntry>,
+	key: string,
+	source: string,
+	fieldValue: string | undefined,
+): FieldOutcome {
+	const entry = entries[key];
+
+	if (fieldValue === undefined) {
+		const isTranslated =
+			entry &&
+			!entry._from_field &&
+			!isEmptyText(entry.value) &&
+			entry.value !== entry.original &&
+			entry.value !== source;
+		if (isTranslated) {
+			entry._base_original = source;
+			healOriginal(entry, source);
+			return "unmoved";
+		}
+		if (isEmptyText(source)) {
+			delete entries[key];
+			return "pruned";
+		}
+	}
+
+	entries[key] = {
+		...entry,
+		original: source,
+		value: fieldValue ?? source,
+		_base_original: source,
+		_from_field: true,
+	};
+	return fieldValue === undefined ? "untranslated" : "translated";
+}
+
 function sortKeys(
 	obj: Record<string, LocaleEntry>,
 ): Record<string, LocaleEntry> {
@@ -85,6 +130,13 @@ export async function writeLocales(
 	const baseJson: BaseJson = JSON.parse(baseJsonRaw);
 	const keys = baseJson.keys;
 
+	const fields = await collectFieldTranslations(dest, keys, options.separator);
+	const stripMarkers = async () => {
+		for (const [file, html] of fields.strippedPages) {
+			await fs.promises.writeFile(file, html);
+		}
+	};
+
 	const localesDir = path.join(roseyDir, "locales");
 	await fs.promises.mkdir(localesDir, { recursive: true });
 
@@ -99,6 +151,7 @@ export async function writeLocales(
 				"RCC: No locales specified and no existing locale files found. " +
 					"Use --locales to specify locale codes.",
 			);
+			await stripMarkers();
 			return;
 		}
 	}
@@ -124,7 +177,23 @@ export async function writeLocales(
 		let addedCount = 0;
 		let prunedEmpty = 0;
 		let healedCount = 0;
+		const fieldCounts: Partial<Record<FieldOutcome, number>> = {};
+		const unmovedKeys: string[] = [];
 		for (const [key, entry] of Object.entries(keys)) {
+			const fieldValues = fields.values.get(key);
+			if (fieldValues) {
+				const outcome = applyField(
+					existing,
+					key,
+					normalizeStored(entry.original),
+					fieldValues[locale.toLowerCase()],
+				);
+				fieldCounts[outcome] = (fieldCounts[outcome] ?? 0) + 1;
+				if (outcome === "unmoved") unmovedKeys.push(key);
+				continue;
+			}
+			if (existing[key]) delete existing[key]._from_field;
+
 			// Empty source ⇒ nothing to translate: don't write an entry. Prune an
 			// existing entry only when its value is also empty (a placeholder), so a
 			// real translation typed against an empty source is never discarded.
@@ -162,7 +231,23 @@ export async function writeLocales(
 		console.log(
 			`RCC: Wrote ${localePath} — ${Object.keys(existing).length} keys (${addedCount} added, ${removedMsg}, ${prunedEmpty} empty pruned${healedMsg})`,
 		);
+		if (fields.values.size > 0) {
+			console.log(
+				`RCC: ${locale} content fields — ${fieldCounts.translated ?? 0} translated, ${fieldCounts.untranslated ?? 0} untranslated`,
+			);
+		}
+		if (unmovedKeys.length > 0) {
+			console.warn(
+				`RCC: ${localePath} has translations for text that has its own translation field, but the field is empty. ` +
+					"Move each one into its field:\n" +
+					unmovedKeys
+						.map((key) => `  ${key}: ${JSON.stringify(existing[key].value)}`)
+						.join("\n"),
+			);
+		}
 	}
+
+	await stripMarkers();
 
 	const manifest = { locales };
 

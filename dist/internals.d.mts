@@ -96,6 +96,8 @@ interface LocaleEntry {
     value: string;
     /** Source text as of the last build; powers stale detection. RCC-only field. */
     _base_original?: string;
+    /** `value` comes from a content field, rewritten on every build. RCC-only field. */
+    _from_field?: true;
 }
 /**
  * A locale entry as read back from the CC data API: any field may be absent
