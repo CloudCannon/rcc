@@ -27,8 +27,11 @@ for (const useBuiltinWriteLocales of [true, false]) {
 	});
 }
 
-test("passes --source only when it matches where Rosey reads and writes", () => {
-	assert.match(buildPostbuildBlock(answers), /write-locales --source rosey /);
+test("passes --rosey-dir only when it matches where Rosey reads and writes", () => {
+	assert.match(
+		buildPostbuildBlock(answers),
+		/write-locales --rosey-dir rosey /,
+	);
 	const custom = { ...answers, localesDir: "rosey/translations" };
-	assert.match(buildPostbuildBlock(custom), /write-locales --dest dist /);
+	assert.match(buildPostbuildBlock(custom), /write-locales --build-dir dist /);
 });

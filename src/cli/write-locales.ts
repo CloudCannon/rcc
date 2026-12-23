@@ -1,52 +1,50 @@
+import { parseArgs } from "node:util";
 import { resolveRoseyConfig, resolveRoseyPaths } from "../rosey-config";
 import { writeLocales } from "../write-locales";
 
-export async function run(argv: string[]): Promise<void> {
-	// CLI flags are the top precedence layer; left undefined when not passed so
-	// they can fall back to env vars / the Rosey config file below.
-	let source: string | undefined;
-	let locales: string[] | undefined;
-	let dest: string | undefined;
-	let keepUnused = false;
+const HELP =
+	"Usage: rosey-cloudcannon-connector write-locales [options]\n\n" +
+	"Values fall back to ROSEY_* env vars, then a rosey.{yml,yaml,json} config\n" +
+	"file (CLI flags > env > config file), matching Rosey.\n\n" +
+	"Options:\n" +
+	"  --rosey-dir <dir>      Directory with base.json and locales/ (default: config `base` and `locales`, else rosey)\n" +
+	"  -l, --locales <codes>  Comma-separated locale codes (default: config `languages`, else auto-detect)\n" +
+	"  -b, --build-dir <dir>  Build output dir for the manifest (default: config `source`)\n" +
+	"  --keep-unused          Preserve locale keys not in base.json (useful during migration)\n" +
+	"  -h, --help             Show this help message\n";
 
-	for (let i = 0; i < argv.length; i++) {
-		const arg = argv[i];
-		if ((arg === "--source" || arg === "-s") && argv[i + 1]) {
-			source = argv[++i];
-		} else if ((arg === "--locales" || arg === "-l") && argv[i + 1]) {
-			locales = argv[++i]
-				.split(",")
-				.map((s) => s.trim().toLowerCase())
-				.filter(Boolean);
-		} else if ((arg === "--dest" || arg === "-d") && argv[i + 1]) {
-			dest = argv[++i];
-		} else if (arg === "--keep-unused") {
-			keepUnused = true;
-		} else if (arg === "--help" || arg === "-h") {
-			console.log(
-				"Usage: rosey-cloudcannon-connector write-locales [options]\n\n" +
-					"Values fall back to ROSEY_* env vars, then a rosey.{yml,yaml,json} config\n" +
-					"file (CLI flags > env > config file), matching Rosey.\n\n" +
-					"Options:\n" +
-					"  -s, --source <dir>     Directory with base.json and locales/ (default: config `base` and `locales`, else rosey)\n" +
-					"  -l, --locales <codes>  Comma-separated locale codes (default: config `languages`, else auto-detect)\n" +
-					"  -d, --dest <dir>       Build output dir for the manifest (default: config `source`)\n" +
-					"  --keep-unused          Preserve locale keys not in base.json (useful during migration)\n" +
-					"  -h, --help             Show this help message\n",
-			);
-			process.exit(0);
-		}
+export async function run(argv: string[]): Promise<void> {
+	const { values: flags } = parseArgs({
+		args: argv,
+		options: {
+			"rosey-dir": { type: "string" },
+			locales: { type: "string", short: "l" },
+			"build-dir": { type: "string", short: "b" },
+			"keep-unused": { type: "boolean" },
+			help: { type: "boolean", short: "h" },
+			// Aliases for --rosey-dir and --build-dir, for existing postbuilds.
+			source: { type: "string", short: "s" },
+			dest: { type: "string", short: "d" },
+		},
+	});
+	if (flags.help) {
+		console.log(HELP);
+		return;
 	}
 
 	// env (ROSEY_*) overlaid on the rosey config file; CLI flags win over both.
 	const rosey = resolveRoseyConfig();
 
+	const locales = flags.locales
+		?.split(",")
+		.map((s) => s.trim().toLowerCase())
+		.filter(Boolean);
 	const resolvedLocales = locales ?? rosey.languages;
-	const resolvedDest = dest ?? rosey.source;
+	const resolvedDest = flags["build-dir"] ?? flags.dest ?? rosey.source;
 
 	if (!resolvedDest) {
 		console.error(
-			"Error: no build output directory. Pass --dest <dir>, set ROSEY_SOURCE, " +
+			"Error: no build output directory. Pass --build-dir <dir>, set ROSEY_SOURCE, " +
 				"or add `source:` to your rosey config. This is where the locale manifest " +
 				"(_rcc/locales.json) is written.",
 		);
@@ -54,10 +52,10 @@ export async function run(argv: string[]): Promise<void> {
 	}
 
 	await writeLocales({
-		...resolveRoseyPaths(source, rosey),
+		...resolveRoseyPaths(flags["rosey-dir"] ?? flags.source, rosey),
 		locales: resolvedLocales,
 		dest: resolvedDest,
-		keepUnused,
+		keepUnused: flags["keep-unused"],
 		separator: rosey.separator,
 	});
 }

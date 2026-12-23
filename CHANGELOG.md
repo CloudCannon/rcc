@@ -43,6 +43,14 @@ copy, and Rosey builds from the old one.
 - **`init` no longer offers to add a Locales collection.** `--collection` and
   `--no-collection` are ignored without an error. You can still
   [add one by hand](https://rosey.cc/docs/configuration/#editing-locale-files-as-a-collection).
+- **`--rosey-dir` and `--build-dir`** are the folder flags in every command, as in
+  `init`. `write-locales` and `install-client` still accept `--source` and
+  `--dest`, so existing postbuilds keep working.
+- **Unknown flags are an error** in `init`, `write-locales` and `install-client`,
+  which ignored them. `--flag=value` works too. Check your postbuild if it passes
+  a flag the command doesn't list in `--help`.
+- **`write-locales` stops if the build folder doesn't exist**, as `install-client`
+  does. It created the folder and put the locale manifest there.
 - **`init` only changes the lines it needs to** in a YAML CloudCannon config. If it
   can't edit the file safely, it leaves it alone and prints what to add.
 - `init` links to the [SSG Setup](https://rosey.cc/docs/ssg-setup/) page in its
@@ -64,6 +72,8 @@ copy, and Rosey builds from the old one.
 - **A locale file that isn't valid JSON** was replaced with the source text, losing
   its translations. `write-locales` now stops with an error and leaves the file
   alone.
+- **JSON CloudCannon configs.** `write-locales` warned that `data_config` entries
+  were missing when they were there.
 - **YAML in the Rosey config.** A comment after a list item, such as
   `- fr # French`, was read as part of the locale code.
 - **YAML in `init`:**

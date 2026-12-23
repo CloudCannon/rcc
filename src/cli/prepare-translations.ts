@@ -9,9 +9,10 @@ Fill in each "value" there, then run merge-translations.
 
 Options:
   -l, --locale <code>    Locale to prepare (required)
-  -s, --source <dir>     Directory with base.json and locales/ (default: config \`base\` and \`locales\`, else rosey)
-  -o, --output <path>    Task file (default: <source>/.rcc/translation-task-<code>.json)
+  --rosey-dir <dir>      Directory with base.json and locales/ (default: config \`base\` and \`locales\`, else rosey)
+  -o, --output <path>    Task file (default: <rosey-dir>/.rcc/translation-task-<code>.json)
   -e, --examples <n>     Existing translations to include as tone examples (default: 5)
+  -f, --force            Replace a task file that has unmerged translations
   -h, --help             Show this help message
 `;
 
@@ -24,9 +25,10 @@ export async function run(argv: string[]): Promise<void> {
 		args: argv,
 		options: {
 			locale: { type: "string", short: "l" },
-			source: { type: "string", short: "s" },
+			"rosey-dir": { type: "string" },
 			output: { type: "string", short: "o" },
 			examples: { type: "string", short: "e" },
+			force: { type: "boolean", short: "f" },
 			help: { type: "boolean", short: "h" },
 		},
 	});
@@ -42,11 +44,12 @@ export async function run(argv: string[]): Promise<void> {
 
 	const config = resolveRoseyConfig();
 	const { task, taskFile, ...result } = await prepareTranslations({
-		...resolveRoseyPaths(flags.source, config),
+		...resolveRoseyPaths(flags["rosey-dir"], config),
 		locale: flags.locale,
 		output: flags.output,
 		examples,
 		separator: config.separator,
+		force: flags.force,
 	});
 	const count = (section: object) => Object.keys(section).length;
 

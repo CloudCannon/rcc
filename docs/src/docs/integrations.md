@@ -67,7 +67,7 @@ Let `write-locales` handle key syncing (adding new entries, removing stale ones,
 ```bash
 #!/usr/bin/env bash
 npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 
 # Your middleware runs here — locale files are synced and ready
 node scripts/translate-empty-values.mjs
@@ -88,7 +88,7 @@ npx rosey generate --source dist
 # Pull translations from your TMS before write-locales runs
 node scripts/pull-from-tms.mjs
 
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 rm -rf ./_untranslated_site
 mv ./dist ./_untranslated_site
 npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
@@ -176,7 +176,7 @@ Before or after `write-locales`, pull completed translations back:
 ```bash
 # In postbuild, before write-locales (so write-locales preserves them)
 node scripts/pull-from-tms.mjs
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 ```
 
 Your pull script fetches completed translations from the TMS API and writes them into the locale JSON files. Running `write-locales` afterwards adds any new keys and updates `_base_original` without overwriting the translations you just pulled.
@@ -309,7 +309,7 @@ If you want the translation script in your postbuild but only want it to run on 
 ```bash
 #!/usr/bin/env bash
 npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 
 # Only run translation when explicitly triggered
 if [ "$RUN_TRANSLATION" = "true" ]; then

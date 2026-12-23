@@ -66,8 +66,8 @@ npx rosey build --source untranslated_site --dest dist --default-language-at-roo
 ```bash
 #!/usr/bin/env bash
 npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
-npx rosey-cloudcannon-connector install-client --dest dist
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
+npx rosey-cloudcannon-connector install-client --build-dir dist
 rm -rf ./_untranslated_site
 mv ./dist ./_untranslated_site
 npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
@@ -226,7 +226,7 @@ By default, `write-locales` removes keys that are no longer in `base.json`. To p
 
 ```bash
 npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --keep-unused --source rosey --dest dist
+npx rosey-cloudcannon-connector write-locales --keep-unused --rosey-dir rosey --build-dir dist
 ```
 
 4. Run a remap script you write — for each new key with an empty `value`, find an old key with the same `original` text and copy the `value` across, e.g.
@@ -238,7 +238,7 @@ node scripts/remap-locale-keys.mjs
 5. Run `write-locales` again **without** the flag to clean up orphaned old keys
 
 ```bash
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 ```
 
 Old keys can be identified because they won't have `_base_original` set (only keys present in `base.json` receive this field) — that's the signal your remap script uses to tell new keys from stale ones.

@@ -11,7 +11,7 @@ set -euo pipefail
 # locales client-side in the editor, and the assertions only need base.json +
 # the merged locale files.
 npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist --locales fr,ar
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist --locales fr,ar
 
 # Deliberately after write-locales: re-opens the "key in the build, no locale
 # entry" state that write-locales just filled in.

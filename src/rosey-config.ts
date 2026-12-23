@@ -118,18 +118,18 @@ export interface RoseyPaths {
 }
 
 /**
- * An explicit `--source` holds both base.json and locales/. Otherwise each path
+ * An explicit `--rosey-dir` holds both base.json and locales/. Otherwise each path
  * comes from its own config value, with Rosey's defaults.
  */
 export function resolveRoseyPaths(
-	source: string | undefined,
+	roseyDir: string | undefined,
 	config: RoseyConfig,
 ): RoseyPaths {
-	if (source) {
+	if (roseyDir) {
 		return {
-			roseyDir: source,
-			localesDir: path.posix.join(source, "locales"),
-			baseFile: path.posix.join(source, "base.json"),
+			roseyDir,
+			localesDir: path.posix.join(roseyDir, "locales"),
+			baseFile: path.posix.join(roseyDir, "base.json"),
 		};
 	}
 	const localesDir = config.localesDir ?? "rosey/locales";

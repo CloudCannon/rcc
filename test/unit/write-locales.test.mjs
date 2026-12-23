@@ -27,7 +27,9 @@ function seed({ base, locales = {} }) {
 			JSON.stringify(entries),
 		);
 	}
-	return { root, roseyDir, dest: path.join(root, "dist") };
+	const dest = path.join(root, "dist");
+	fs.mkdirSync(dest);
+	return { root, roseyDir, dest };
 }
 
 /** key → {original, value?} shorthand for base.json. */
@@ -204,4 +206,16 @@ test("an unreadable locale file is an error and is left as it is", async () => {
 		/Could not read .*fr\.json/,
 	);
 	assert.equal(fs.readFileSync(file, "utf-8"), broken);
+});
+
+test("a missing build folder is an error and changes nothing", async () => {
+	const { root, roseyDir } = seed({ base: { title: baseKey("Hello") } });
+	const dest = path.join(root, "dits");
+
+	await assert.rejects(
+		writeLocales({ roseyDir, dest, locales: ["fr"] }),
+		/"[^"]*dits" does not exist/,
+	);
+	assert.ok(!fs.existsSync(dest));
+	assert.deepEqual(fs.readdirSync(path.join(roseyDir, "locales")), []);
 });

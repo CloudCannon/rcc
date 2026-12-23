@@ -10,12 +10,12 @@ npx @bookshop/generate
 #                default_language, languages ([fr])
 #   env var    : ROSEY_LANGUAGES overrides languages → adds ar (so ar.json,
 #                absent from the repo, is created on build)
-#   CLI flag   : --source sets the connector's Rosey (base.json) directory
+#   CLI flag   : --rosey-dir sets the connector's Rosey (base.json) directory
 export ROSEY_LANGUAGES="[fr, ar]"
 
 npx rosey generate
-npx rosey-cloudcannon-connector write-locales --source rosey
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey
 
 # Puts the client at _site/_rcc/client.mjs, which base.liquid imports. No
-# --dest: resolves from rosey.yml's `source: _site`, same as write-locales.
+# --build-dir: resolves from rosey.yml's `source: _site`, same as write-locales.
 npx rosey-cloudcannon-connector install-client

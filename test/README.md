@@ -58,7 +58,7 @@ Fixtures (pages = markdown piped through a layout → a real CC collection):
 - `astro` — primary: nested/duplicate keys, a non-editable element, markdown +
   full toolbar, stale states, a key with no locale entry; `fr` + RTL `ar`.
 - `eleventy` — SSG-agnostic: `_site` dir, 3-layer config (rosey.yml +
-  `ROSEY_LANGUAGES` env + `--source`), and the non-bundled client delivery path
+  `ROSEY_LANGUAGES` env + `--rosey-dir`), and the non-bundled client delivery path
   (`install-client` → `/_rcc/client.mjs`, no Eleventy config for it). Two pages,
   one per 11ty editing style: `index.md` (Bookshop components) and `regions.md`
   (CloudCannon editable regions bound to frontmatter, no Bookshop).

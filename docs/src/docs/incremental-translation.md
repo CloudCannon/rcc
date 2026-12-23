@@ -75,7 +75,7 @@ CloudCannon supports [staging workflows](https://cloudcannon.com/documentation/g
 
 This keeps the live site clean while giving editors a full preview environment for translation work.
 
-> **Tip:** CloudCannon's staging workflow guide shows how to [gate the postbuild behind an environment variable](https://cloudcannon.com/documentation/guides/staging-workflow-guide) so expensive steps only run on production. What the connector actually needs on the editing branch is the **locale files and the `/_rcc/locales.json` manifest** — i.e. the `write-locales` step and its `--dest` output. The final `rosey build` step (which generates the translated per-locale pages) is *not* required for the Visual Editor switcher, so it's safe to gate that heavier step behind an env var and keep only `rosey generate` + `write-locales` running on the staging branch.
+> **Tip:** CloudCannon's staging workflow guide shows how to [gate the postbuild behind an environment variable](https://cloudcannon.com/documentation/guides/staging-workflow-guide) so expensive steps only run on production. What the connector actually needs on the editing branch is the **locale files and the `/_rcc/locales.json` manifest** — i.e. the `write-locales` step and its `--build-dir` output. The final `rosey build` step (which generates the translated per-locale pages) is *not* required for the Visual Editor switcher, so it's safe to gate that heavier step behind an env var and keep only `rosey generate` + `write-locales` running on the staging branch.
 
 ### Connector behaviour
 

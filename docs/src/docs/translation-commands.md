@@ -30,13 +30,14 @@ Run them after a build, so the locale file matches the site's current text.
 | Flag | Description |
 | --- | --- |
 | `-l, --locale <code>` | **(required)** Locale to prepare |
-| `-s, --source <dir>` | Directory with `base.json` and `locales/` (default: `base` and `locales` in your Rosey config, else `rosey`) |
-| `-o, --output <path>` | Task file (default: `{source}/.rcc/translation-task-{code}.json`) |
+| `--rosey-dir <dir>` | Directory with `base.json` and `locales/` (default: `base` and `locales` in your Rosey config, else `rosey`) |
+| `-o, --output <path>` | Task file (default: `{rosey-dir}/.rcc/translation-task-{code}.json`) |
 | `-e, --examples <n>` | How many existing translations to include as tone examples (default: 5) |
+| `-f, --force` | Replace a task file that has unmerged translations |
 | `-h, --help` | Show help |
 
-- **Reads** `{source}/locales/{code}.json`, and `{source}/base.json` to say which pages some text is on.
-- **Writes** the task file, replacing any earlier one for that locale. Merge a filled-in task file before preparing again. With nothing to translate, it writes no file.
+- **Reads** `{rosey-dir}/locales/{code}.json`, and `{rosey-dir}/base.json` to say which pages some text is on.
+- **Writes** the task file, replacing any earlier one for that locale. If the earlier one has translations that still need merging, it stops with an error unless you pass `--force`. With nothing to translate, it writes no file.
 - **Never changes** the locale file.
 
 It also prints any untranslated text that has [its own translation field](/docs/write-locales/#text-with-its-own-translation-field). That text is left out of the task file, because its translation belongs in the field.
@@ -83,8 +84,8 @@ To leave an entry for later, leave out its `value`. It's offered again next time
 | Flag | Description |
 | --- | --- |
 | `-l, --locale <code>` | **(required)** Locale to merge |
-| `-s, --source <dir>` | Directory with `base.json` and `locales/` (default: `base` and `locales` in your Rosey config, else `rosey`) |
-| `-i, --input <path>` | Task file (default: `{source}/.rcc/translation-task-{code}.json`). Pass it if you used `--output` |
+| `--rosey-dir <dir>` | Directory with `base.json` and `locales/` (default: `base` and `locales` in your Rosey config, else `rosey`) |
+| `-i, --input <path>` | Task file (default: `{rosey-dir}/.rcc/translation-task-{code}.json`). Pass it if you used `--output` |
 | `--dry-run` | Print the result without changing any file |
 | `-h, --help` | Show help |
 

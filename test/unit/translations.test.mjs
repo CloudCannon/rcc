@@ -193,6 +193,7 @@ test("a build between prepare and merge keeps the task file and locale list", as
 	await site.prepare();
 	const task = fs.readFileSync(site.taskFile, "utf-8");
 	const dest = path.join(site.root, "dist");
+	fs.mkdirSync(dest);
 	await writeLocales({ roseyDir: site.roseyDir, dest });
 
 	assert.equal(fs.readFileSync(site.taskFile, "utf-8"), task);
@@ -309,4 +310,26 @@ test("the CLI reads the rosey config, prepares and merges", () => {
 
 	assert.equal(run("prepare-translations").status, 1);
 	assert.match(run("merge-translations", "--nope").stderr, /--nope/);
+});
+
+test("prepare won't replace a task file with unmerged translations", async () => {
+	const site = seed({
+		"home:new": entry("New text"),
+		"home:more": entry("Read more"),
+		"nav:more": entry("Read more", "Lire la suite"),
+	});
+	await site.prepare();
+	await site.prepare(); // nothing filled in, and `reused` is as prepare left it
+
+	site.fill({ reused: { "home:more": "En savoir plus" } });
+	await assert.rejects(site.prepare(), /haven't been merged \(1\)/);
+	site.fill({ untranslated: { "home:new": "Nouveau texte" } });
+	await assert.rejects(site.prepare(), /haven't been merged \(2\)/);
+
+	await site.prepare({ force: true });
+	site.fill({});
+	await site.prepare();
+
+	fs.writeFileSync(site.taskFile, "{ broken");
+	await assert.rejects(site.prepare(), /--force/);
 });

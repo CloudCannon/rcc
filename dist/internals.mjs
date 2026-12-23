@@ -6912,14 +6912,14 @@ var require_parser = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs7 = this.flowScalar(this.type);
+              const fs8 = this.flowScalar(this.type);
               if (atNextItem || it.value) {
-                map.items.push({ start, key: fs7, sep: [] });
+                map.items.push({ start, key: fs8, sep: [] });
                 this.onKeyLine = true;
               } else if (it.sep) {
-                this.stack.push(fs7);
+                this.stack.push(fs8);
               } else {
-                Object.assign(it, { key: fs7, sep: [] });
+                Object.assign(it, { key: fs8, sep: [] });
                 this.onKeyLine = true;
               }
               return;
@@ -7047,13 +7047,13 @@ var require_parser = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs7 = this.flowScalar(this.type);
+              const fs8 = this.flowScalar(this.type);
               if (!it || it.value)
-                fc.items.push({ start: [], key: fs7, sep: [] });
+                fc.items.push({ start: [], key: fs8, sep: [] });
               else if (it.sep)
-                this.stack.push(fs7);
+                this.stack.push(fs8);
               else
-                Object.assign(it, { key: fs7, sep: [] });
+                Object.assign(it, { key: fs8, sep: [] });
               return;
             }
             case "flow-map-end":
@@ -7528,17 +7528,20 @@ function buildPostbuildBlock(answers) {
   const langFlag = `--default-language ${defaultLanguage}`;
   const rootFlag = contentAtRoot ? "--default-language-at-root" : "";
   const isStandardLayout = path2.posix.join(roseyDir, "locales") === path2.posix.normalize(localesDir) && path2.posix.join(roseyDir, "base.json") === path2.posix.normalize(baseFile);
-  const sourceFlag = isStandardLayout ? ` --source ${roseyDir}` : "";
+  const roseyDirFlag = isStandardLayout ? ` --rosey-dir ${roseyDir}` : "";
   const lines = [];
   if (useBuiltinWriteLocales) {
     lines.push(`npx rosey generate --source ${buildDir}`);
     lines.push(
-      `npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir} --locales ${locales.join(",")}`
+      `npx rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir} --locales ${locales.join(",")}`
     );
   } else {
     lines.push(`npx rosey generate --source ${buildDir}`);
     lines.push("");
     lines.push("# TODO: Replace with your custom locale generation script.");
+    lines.push(
+      "# See https://rosey.cc/docs/write-locales/#using-your-own-script-instead-of-write-locales"
+    );
     lines.push("# Your script should:");
     lines.push(`#   1. Read ${baseFile} for translation keys`);
     lines.push(
@@ -7548,13 +7551,13 @@ function buildPostbuildBlock(answers) {
       `#   3. Write a locale manifest object { "locales": [...] } to ${buildDir}/_rcc/locales.json`
     );
     lines.push(
-      `# npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir}`
+      `# npx rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir}`
     );
   }
   if (!bundledFramework) {
     lines.push("");
     lines.push(
-      `npx rosey-cloudcannon-connector install-client --dest ${buildDir}`
+      `npx rosey-cloudcannon-connector install-client --build-dir ${buildDir}`
     );
   }
   lines.push("");
@@ -7687,36 +7690,44 @@ function detectProject(cwd = process.cwd()) {
 }
 
 // src/install-client.ts
-import fs3 from "fs";
+import fs4 from "fs";
 import path4 from "path";
+
+// src/build-dir.ts
+import fs3 from "fs";
+async function assertBuildDir(dir, command) {
+  let stat;
+  try {
+    stat = await fs3.promises.stat(dir);
+  } catch {
+    throw new Error(
+      `Build output directory "${dir}" does not exist. Run ${command} after your site build, not before.`
+    );
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`Build output directory "${dir}" is not a directory.`);
+  }
+}
+
+// src/install-client.ts
 var CLIENT_FILENAME = "client.mjs";
 async function installClient(options) {
   const { clientPath, dest } = options;
   if (!dest) {
     throw new Error("dest is required. Pass the build output directory.");
   }
-  let destStat;
+  await assertBuildDir(dest, "install-client");
   try {
-    destStat = await fs3.promises.stat(dest);
-  } catch {
-    throw new Error(
-      `Build output directory "${dest}" does not exist. Run install-client after your site build, not before.`
-    );
-  }
-  if (!destStat.isDirectory()) {
-    throw new Error(`Build output directory "${dest}" is not a directory.`);
-  }
-  try {
-    await fs3.promises.access(clientPath, fs3.constants.R_OK);
+    await fs4.promises.access(clientPath, fs4.constants.R_OK);
   } catch {
     throw new Error(
       `Could not read the client bundle at "${clientPath}". Reinstall rosey-cloudcannon-connector.`
     );
   }
   const rccDir = path4.join(dest, "_rcc");
-  await fs3.promises.mkdir(rccDir, { recursive: true });
+  await fs4.promises.mkdir(rccDir, { recursive: true });
   const outPath = path4.join(rccDir, CLIENT_FILENAME);
-  await fs3.promises.copyFile(clientPath, outPath);
+  await fs4.promises.copyFile(clientPath, outPath);
   console.log(`RCC: Wrote client \u2192 ${outPath}`);
   return outPath;
 }
@@ -16630,7 +16641,7 @@ function normalizeSourceNode(s) {
 
 // src/rosey-config.ts
 var import_yaml3 = __toESM(require_dist());
-import fs4 from "fs";
+import fs5 from "fs";
 import path5 from "path";
 var CONFIG_FILES = ["rosey.yaml", "rosey.yml", "rosey.json"];
 function unquote(s) {
@@ -16668,7 +16679,7 @@ function readConfigFile(cwd) {
     const full = path5.join(cwd, file);
     let raw;
     try {
-      raw = fs4.readFileSync(full, "utf-8");
+      raw = fs5.readFileSync(full, "utf-8");
     } catch {
       continue;
     }
@@ -16678,7 +16689,7 @@ function readConfigFile(cwd) {
       return {};
     }
   }
-  if (fs4.existsSync(path5.join(cwd, "rosey.toml"))) {
+  if (fs5.existsSync(path5.join(cwd, "rosey.toml"))) {
     console.warn(
       "RCC: found rosey.toml, which this tool doesn't read. Use rosey.yml/.yaml/.json, or pass values via flags."
     );
@@ -16699,12 +16710,12 @@ function readEnv(env) {
     baseFile: env.ROSEY_BASE
   });
 }
-function resolveRoseyPaths(source, config) {
-  if (source) {
+function resolveRoseyPaths(roseyDir, config) {
+  if (roseyDir) {
     return {
-      roseyDir: source,
-      localesDir: path5.posix.join(source, "locales"),
-      baseFile: path5.posix.join(source, "base.json")
+      roseyDir,
+      localesDir: path5.posix.join(roseyDir, "locales"),
+      baseFile: path5.posix.join(roseyDir, "base.json")
     };
   }
   const localesDir = config.localesDir ?? "rosey/locales";
@@ -16755,16 +16766,16 @@ function normalizeSource(s) {
 }
 
 // src/translations.ts
-import fs6 from "fs";
+import fs7 from "fs";
 import path6 from "path";
 
 // src/locale-file.ts
-import fs5 from "fs";
+import fs6 from "fs";
 async function writeLocaleFile(file, entries) {
   const sorted = Object.fromEntries(
     Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))
   );
-  await fs5.promises.writeFile(file, JSON.stringify(sorted, null, 2));
+  await fs6.promises.writeFile(file, JSON.stringify(sorted, null, 2));
 }
 
 // src/validate-html.ts
@@ -16813,7 +16824,7 @@ function sameSource(a, b) {
 }
 async function readJson(file, hint) {
   try {
-    return JSON.parse(await fs6.promises.readFile(file, "utf-8"));
+    return JSON.parse(await fs7.promises.readFile(file, "utf-8"));
   } catch (err) {
     const reason = err instanceof Error ? err.message : err;
     throw new Error(`Could not read ${file}. ${hint}
@@ -16823,7 +16834,7 @@ ${reason}`);
 async function findLocaleFile(options) {
   const dir = options.localesDir ?? path6.join(options.roseyDir, "locales");
   const name = `${options.locale}.json`.toLowerCase();
-  const files = await fs6.promises.readdir(dir).catch(() => []);
+  const files = await fs7.promises.readdir(dir).catch(() => []);
   const match = files.find((file) => file.toLowerCase() === name);
   if (!match) {
     throw new Error(
@@ -16841,7 +16852,7 @@ function defaultTaskFile({ roseyDir, locale }) {
 }
 async function readPages(baseFile) {
   try {
-    const raw = await fs6.promises.readFile(baseFile, "utf-8");
+    const raw = await fs7.promises.readFile(baseFile, "utf-8");
     const keys = JSON.parse(raw).keys;
     return Object.fromEntries(
       Object.entries(keys).map(([key, { pages }]) => [
@@ -16870,6 +16881,23 @@ function pickExamples(entries, count, separator) {
     prefixes.add(prefix);
   }
   return [...diverse, ...rest].slice(0, count);
+}
+async function checkUnmerged(taskFile, next) {
+  if (!fs7.existsSync(taskFile)) return;
+  const previous = await readJson(
+    taskFile,
+    "Fix it and run merge-translations, or pass --force to replace it."
+  );
+  const flatten = (task) => Object.assign({}, task.untranslated, task.stale, task.reused);
+  const needed = flatten(next);
+  const unmerged = Object.entries(flatten(previous)).filter(
+    ([key, { value }]) => key in needed && value?.trim() && value !== needed[key].value
+  );
+  if (unmerged.length > 0) {
+    throw new Error(
+      `${taskFile} has translations that haven't been merged (${unmerged.length}). Run merge-translations first, or pass --force to replace the file.`
+    );
+  }
 }
 async function prepareTranslations(options) {
   const { examples = 5, separator = ":" } = options;
@@ -16932,8 +16960,9 @@ async function prepareTranslations(options) {
   );
   if (hasWork) {
     taskFile = options.output ?? defaultTaskFile(options);
-    await fs6.promises.mkdir(path6.dirname(taskFile), { recursive: true });
-    await fs6.promises.writeFile(taskFile, JSON.stringify(task, null, 2));
+    if (!options.force) await checkUnmerged(taskFile, task);
+    await fs7.promises.mkdir(path6.dirname(taskFile), { recursive: true });
+    await fs7.promises.writeFile(taskFile, JSON.stringify(task, null, 2));
   }
   const pages = fieldKeys.length > 0 ? await readPages(baseFile) : {};
   return {
@@ -17018,9 +17047,9 @@ async function mergeTranslations(options) {
   }
   if (!options.dryRun && result.merged.length > 0) {
     await writeLocaleFile(localeFile, entries);
-    await fs6.promises.unlink(taskFile);
+    await fs7.promises.unlink(taskFile);
     if (!options.input) {
-      await fs6.promises.rmdir(path6.dirname(taskFile)).catch(() => {
+      await fs7.promises.rmdir(path6.dirname(taskFile)).catch(() => {
       });
     }
   }

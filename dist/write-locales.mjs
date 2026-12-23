@@ -1,6 +1,22 @@
 // src/write-locales.ts
-import fs3 from "fs";
+import fs4 from "fs";
 import path2 from "path";
+
+// src/build-dir.ts
+import fs from "fs";
+async function assertBuildDir(dir, command) {
+  let stat;
+  try {
+    stat = await fs.promises.stat(dir);
+  } catch {
+    throw new Error(
+      `Build output directory "${dir}" does not exist. Run ${command} after your site build, not before.`
+    );
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`Build output directory "${dir}" is not a directory.`);
+  }
+}
 
 // src/cc-config-files.ts
 var CC_CONFIG_FILES = [
@@ -11,7 +27,7 @@ var CC_CONFIG_FILES = [
 ];
 
 // src/field-translations.ts
-import fs from "fs";
+import fs2 from "fs";
 import path from "path";
 
 // node_modules/parse5/dist/common/unicode.js
@@ -8750,7 +8766,7 @@ function parse(html, options) {
 var VALUE = "data-rosey-value";
 var VALUE_ATTRS = "data-rosey-value-attrs";
 async function htmlFiles(dir) {
-  const entries = await fs.promises.readdir(dir, { withFileTypes: true }).catch((err) => {
+  const entries = await fs2.promises.readdir(dir, { withFileTypes: true }).catch((err) => {
     if (err.code === "ENOENT") return [];
     throw err;
   });
@@ -8842,7 +8858,7 @@ async function collectFieldTranslations(dest, baseKeys, separator = ":") {
     return { prefix, keyed: scope.keyed || key !== void 0 };
   }
   for (const file of await htmlFiles(dest)) {
-    const html = await fs.promises.readFile(file, "utf-8");
+    const html = await fs2.promises.readFile(file, "utf-8");
     if (!html.includes(VALUE)) continue;
     const markers = /* @__PURE__ */ new Map();
     const walk = (node, scope) => {
@@ -8881,12 +8897,12 @@ async function collectFieldTranslations(dest, baseKeys, separator = ":") {
 }
 
 // src/locale-file.ts
-import fs2 from "fs";
+import fs3 from "fs";
 async function writeLocaleFile(file, entries) {
   const sorted = Object.fromEntries(
     Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))
   );
-  await fs2.promises.writeFile(file, JSON.stringify(sorted, null, 2));
+  await fs3.promises.writeFile(file, JSON.stringify(sorted, null, 2));
 }
 
 // src/serializer-noise.ts
@@ -8939,9 +8955,10 @@ async function writeLocales(options) {
     console.error("RCC: dest is required. Pass the build output directory.");
     process.exit(1);
   }
+  await assertBuildDir(dest, "write-locales");
   let locales = options.locales;
   const baseJsonPath = options.baseFile ?? path2.join(roseyDir, "base.json");
-  const baseJsonRaw = await fs3.promises.readFile(baseJsonPath, "utf-8").catch(() => {
+  const baseJsonRaw = await fs4.promises.readFile(baseJsonPath, "utf-8").catch(() => {
     console.error(
       `RCC: Could not read ${baseJsonPath}. Run rosey generate first.`
     );
@@ -8952,13 +8969,13 @@ async function writeLocales(options) {
   const fields = await collectFieldTranslations(dest, keys, options.separator);
   const stripMarkers = async () => {
     for (const [file, html] of fields.strippedPages) {
-      await fs3.promises.writeFile(file, html);
+      await fs4.promises.writeFile(file, html);
     }
   };
   const localesDir = options.localesDir ?? `${roseyDir}/locales`;
-  await fs3.promises.mkdir(localesDir, { recursive: true });
+  await fs4.promises.mkdir(localesDir, { recursive: true });
   if (!locales || locales.length === 0) {
-    const files = await fs3.promises.readdir(localesDir);
+    const files = await fs4.promises.readdir(localesDir);
     locales = files.filter((f) => f.endsWith(".json") && !f.endsWith(".urls.json")).map((f) => f.replace(/\.json$/, ""));
     if (locales.length === 0) {
       console.warn(
@@ -8972,7 +8989,7 @@ async function writeLocales(options) {
     const localePath = path2.join(localesDir, `${locale}.json`);
     let existing = {};
     try {
-      const raw = await fs3.promises.readFile(localePath, "utf-8");
+      const raw = await fs4.promises.readFile(localePath, "utf-8");
       existing = JSON.parse(raw);
     } catch (err) {
       if (err.code !== "ENOENT") {
@@ -9048,16 +9065,16 @@ ${err.message}`
   await stripMarkers();
   const manifest = { locales };
   const rccDir = path2.join(dest, "_rcc");
-  await fs3.promises.mkdir(rccDir, { recursive: true });
+  await fs4.promises.mkdir(rccDir, { recursive: true });
   const manifestPath = path2.join(rccDir, "locales.json");
-  await fs3.promises.writeFile(manifestPath, JSON.stringify(manifest));
+  await fs4.promises.writeFile(manifestPath, JSON.stringify(manifest));
   console.log(`RCC: Wrote locale manifest \u2192 ${manifestPath}`);
   await validateDataConfig(locales, localesDir);
 }
 async function readCCConfig() {
   for (const { file } of CC_CONFIG_FILES) {
     try {
-      const raw = await fs3.promises.readFile(file, "utf-8");
+      const raw = await fs4.promises.readFile(file, "utf-8");
       return { raw, path: file };
     } catch {
     }
@@ -9069,9 +9086,10 @@ async function validateDataConfig(locales, localesDir) {
   if (!config) return;
   const missing = [];
   for (const locale of locales) {
-    const present = new RegExp(`(^|\\s)locales_${locale}:`, "m").test(
-      config.raw
-    );
+    const present = new RegExp(
+      `(^|[\\s"'])locales_${locale}["']?\\s*:`,
+      "m"
+    ).test(config.raw);
     if (!present) missing.push(locale);
   }
   if (missing.length > 0) {

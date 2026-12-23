@@ -33,8 +33,24 @@ __export(write_locales_exports, {
   writeLocales: () => writeLocales
 });
 module.exports = __toCommonJS(write_locales_exports);
-var import_node_fs3 = __toESM(require("fs"));
+var import_node_fs4 = __toESM(require("fs"));
 var import_node_path2 = __toESM(require("path"));
+
+// src/build-dir.ts
+var import_node_fs = __toESM(require("fs"));
+async function assertBuildDir(dir, command) {
+  let stat;
+  try {
+    stat = await import_node_fs.default.promises.stat(dir);
+  } catch {
+    throw new Error(
+      `Build output directory "${dir}" does not exist. Run ${command} after your site build, not before.`
+    );
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`Build output directory "${dir}" is not a directory.`);
+  }
+}
 
 // src/cc-config-files.ts
 var CC_CONFIG_FILES = [
@@ -45,7 +61,7 @@ var CC_CONFIG_FILES = [
 ];
 
 // src/field-translations.ts
-var import_node_fs = __toESM(require("fs"));
+var import_node_fs2 = __toESM(require("fs"));
 var import_node_path = __toESM(require("path"));
 
 // node_modules/parse5/dist/common/unicode.js
@@ -8784,7 +8800,7 @@ function parse(html, options) {
 var VALUE = "data-rosey-value";
 var VALUE_ATTRS = "data-rosey-value-attrs";
 async function htmlFiles(dir) {
-  const entries = await import_node_fs.default.promises.readdir(dir, { withFileTypes: true }).catch((err) => {
+  const entries = await import_node_fs2.default.promises.readdir(dir, { withFileTypes: true }).catch((err) => {
     if (err.code === "ENOENT") return [];
     throw err;
   });
@@ -8876,7 +8892,7 @@ async function collectFieldTranslations(dest, baseKeys, separator = ":") {
     return { prefix, keyed: scope.keyed || key !== void 0 };
   }
   for (const file of await htmlFiles(dest)) {
-    const html = await import_node_fs.default.promises.readFile(file, "utf-8");
+    const html = await import_node_fs2.default.promises.readFile(file, "utf-8");
     if (!html.includes(VALUE)) continue;
     const markers = /* @__PURE__ */ new Map();
     const walk = (node, scope) => {
@@ -8915,12 +8931,12 @@ async function collectFieldTranslations(dest, baseKeys, separator = ":") {
 }
 
 // src/locale-file.ts
-var import_node_fs2 = __toESM(require("fs"));
+var import_node_fs3 = __toESM(require("fs"));
 async function writeLocaleFile(file, entries) {
   const sorted = Object.fromEntries(
     Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))
   );
-  await import_node_fs2.default.promises.writeFile(file, JSON.stringify(sorted, null, 2));
+  await import_node_fs3.default.promises.writeFile(file, JSON.stringify(sorted, null, 2));
 }
 
 // src/serializer-noise.ts
@@ -8973,9 +8989,10 @@ async function writeLocales(options) {
     console.error("RCC: dest is required. Pass the build output directory.");
     process.exit(1);
   }
+  await assertBuildDir(dest, "write-locales");
   let locales = options.locales;
   const baseJsonPath = options.baseFile ?? import_node_path2.default.join(roseyDir, "base.json");
-  const baseJsonRaw = await import_node_fs3.default.promises.readFile(baseJsonPath, "utf-8").catch(() => {
+  const baseJsonRaw = await import_node_fs4.default.promises.readFile(baseJsonPath, "utf-8").catch(() => {
     console.error(
       `RCC: Could not read ${baseJsonPath}. Run rosey generate first.`
     );
@@ -8986,13 +9003,13 @@ async function writeLocales(options) {
   const fields = await collectFieldTranslations(dest, keys, options.separator);
   const stripMarkers = async () => {
     for (const [file, html] of fields.strippedPages) {
-      await import_node_fs3.default.promises.writeFile(file, html);
+      await import_node_fs4.default.promises.writeFile(file, html);
     }
   };
   const localesDir = options.localesDir ?? `${roseyDir}/locales`;
-  await import_node_fs3.default.promises.mkdir(localesDir, { recursive: true });
+  await import_node_fs4.default.promises.mkdir(localesDir, { recursive: true });
   if (!locales || locales.length === 0) {
-    const files = await import_node_fs3.default.promises.readdir(localesDir);
+    const files = await import_node_fs4.default.promises.readdir(localesDir);
     locales = files.filter((f) => f.endsWith(".json") && !f.endsWith(".urls.json")).map((f) => f.replace(/\.json$/, ""));
     if (locales.length === 0) {
       console.warn(
@@ -9006,7 +9023,7 @@ async function writeLocales(options) {
     const localePath = import_node_path2.default.join(localesDir, `${locale}.json`);
     let existing = {};
     try {
-      const raw = await import_node_fs3.default.promises.readFile(localePath, "utf-8");
+      const raw = await import_node_fs4.default.promises.readFile(localePath, "utf-8");
       existing = JSON.parse(raw);
     } catch (err) {
       if (err.code !== "ENOENT") {
@@ -9082,16 +9099,16 @@ ${err.message}`
   await stripMarkers();
   const manifest = { locales };
   const rccDir = import_node_path2.default.join(dest, "_rcc");
-  await import_node_fs3.default.promises.mkdir(rccDir, { recursive: true });
+  await import_node_fs4.default.promises.mkdir(rccDir, { recursive: true });
   const manifestPath = import_node_path2.default.join(rccDir, "locales.json");
-  await import_node_fs3.default.promises.writeFile(manifestPath, JSON.stringify(manifest));
+  await import_node_fs4.default.promises.writeFile(manifestPath, JSON.stringify(manifest));
   console.log(`RCC: Wrote locale manifest \u2192 ${manifestPath}`);
   await validateDataConfig(locales, localesDir);
 }
 async function readCCConfig() {
   for (const { file } of CC_CONFIG_FILES) {
     try {
-      const raw = await import_node_fs3.default.promises.readFile(file, "utf-8");
+      const raw = await import_node_fs4.default.promises.readFile(file, "utf-8");
       return { raw, path: file };
     } catch {
     }
@@ -9103,9 +9120,10 @@ async function validateDataConfig(locales, localesDir) {
   if (!config) return;
   const missing = [];
   for (const locale of locales) {
-    const present = new RegExp(`(^|\\s)locales_${locale}:`, "m").test(
-      config.raw
-    );
+    const present = new RegExp(
+      `(^|[\\s"'])locales_${locale}["']?\\s*:`,
+      "m"
+    ).test(config.raw);
     if (!present) missing.push(locale);
   }
   if (missing.length > 0) {

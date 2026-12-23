@@ -21,7 +21,7 @@ The build side is the same everywhere. `install-client` runs in `.cloudcannon/po
 npx rosey-cloudcannon-connector install-client
 ```
 
-The destination resolves from `--dest`, else `ROSEY_SOURCE`, else `source:` in your Rosey config — the same value `rosey generate` and `rosey build` use, so there's usually nothing to pass. The client lands at `<buildDir>/_rcc/client.mjs`, next to the locale manifest.
+The destination resolves from `--build-dir`, else `ROSEY_SOURCE`, else `source:` in your Rosey config — the same value `rosey generate` and `rosey build` use, so there's usually nothing to pass. The client lands at `<buildDir>/_rcc/client.mjs`, next to the locale manifest.
 
 Because this runs *after* the generator, no generator needs build configuration for it: no Eleventy passthrough, no Hugo asset entry, no Jekyll include. Only the layout differs, and only in template syntax. Each section below shows two things:
 

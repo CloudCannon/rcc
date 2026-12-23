@@ -27,7 +27,9 @@ function seed({ base, locales = {} }) {
 			JSON.stringify(entries),
 		);
 	}
-	return { roseyDir, dest: path.join(root, "dist") };
+	const dest = path.join(root, "dist");
+	fs.mkdirSync(dest);
+	return { roseyDir, dest };
 }
 
 const baseKey = (original) => ({ original, value: null, pages: {}, total: 1 });

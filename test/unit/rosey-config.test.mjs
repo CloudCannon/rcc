@@ -116,7 +116,7 @@ test("no config and no env yields an empty object", () => {
 	assert.deepEqual(resolveRoseyConfig(dir, {}), {});
 });
 
-test("paths follow Rosey: --source, then each config value, then the default", () => {
+test("paths follow Rosey: --rosey-dir, then each config value, then the default", () => {
 	const dir = scratch({ "rosey.yml": "locales: i18n/translations" });
 	const config = resolveRoseyConfig(dir, {});
 	assert.deepEqual(resolveRoseyPaths(undefined, config), {

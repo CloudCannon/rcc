@@ -62,23 +62,26 @@ export function buildPostbuildBlock(answers: WizardAnswers): string {
 	const langFlag = `--default-language ${defaultLanguage}`;
 	const rootFlag = contentAtRoot ? "--default-language-at-root" : "";
 
-	// `--source` can't express a custom layout, so leave that to the Rosey config.
+	// `--rosey-dir` can't express a custom layout, so leave that to the Rosey config.
 	const isStandardLayout =
 		path.posix.join(roseyDir, "locales") === path.posix.normalize(localesDir) &&
 		path.posix.join(roseyDir, "base.json") === path.posix.normalize(baseFile);
-	const sourceFlag = isStandardLayout ? ` --source ${roseyDir}` : "";
+	const roseyDirFlag = isStandardLayout ? ` --rosey-dir ${roseyDir}` : "";
 
 	const lines: string[] = [];
 
 	if (useBuiltinWriteLocales) {
 		lines.push(`npx rosey generate --source ${buildDir}`);
 		lines.push(
-			`npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir} --locales ${locales.join(",")}`,
+			`npx rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir} --locales ${locales.join(",")}`,
 		);
 	} else {
 		lines.push(`npx rosey generate --source ${buildDir}`);
 		lines.push("");
 		lines.push("# TODO: Replace with your custom locale generation script.");
+		lines.push(
+			"# See https://rosey.cc/docs/write-locales/#using-your-own-script-instead-of-write-locales",
+		);
 		lines.push("# Your script should:");
 		lines.push(`#   1. Read ${baseFile} for translation keys`);
 		lines.push(
@@ -88,7 +91,7 @@ export function buildPostbuildBlock(answers: WizardAnswers): string {
 			`#   3. Write a locale manifest object { "locales": [...] } to ${buildDir}/_rcc/locales.json`,
 		);
 		lines.push(
-			`# npx rosey-cloudcannon-connector write-locales${sourceFlag} --dest ${buildDir}`,
+			`# npx rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir}`,
 		);
 	}
 
@@ -98,7 +101,7 @@ export function buildPostbuildBlock(answers: WizardAnswers): string {
 	if (!bundledFramework) {
 		lines.push("");
 		lines.push(
-			`npx rosey-cloudcannon-connector install-client --dest ${buildDir}`,
+			`npx rosey-cloudcannon-connector install-client --build-dir ${buildDir}`,
 		);
 	}
 
@@ -314,11 +317,8 @@ export function updateCloudCannonConfig(
 
 // ── Follow-up instructions ──────────────────────────────────────────
 
-export function printInstructions(
-	answers: WizardAnswers,
-	options?: { bookshopDetected?: boolean },
-): void {
-	const { buildDir, defaultLanguage, roseyDir } = answers;
+export function printInstructions(answers: WizardAnswers): void {
+	const { defaultLanguage, roseyDir } = answers;
 
 	console.log("\n────────────────────────────────────────────");
 	console.log("  Next steps");
@@ -366,19 +366,4 @@ export function printInstructions(
 		console.log("   postbuild's install-client step puts the file there.");
 	}
 	console.log("   See: https://rosey.cc/docs/ssg-setup/\n");
-
-	console.log("5. First run");
-	console.log("   Build your site, then run:");
-	console.log(`     npx rosey generate --source ${buildDir}`);
-	console.log("   to create the initial base.json. After that, the");
-	console.log("   postbuild script handles everything automatically.\n");
-
-	if (options?.bookshopDetected) {
-		console.log("Note: Bookshop detected. Bookshop-related steps in");
-		console.log("   RCC skills apply to this site.\n");
-	} else {
-		console.log("Note: No Bookshop detected. This site uses editable");
-		console.log("   regions (the standard approach). Bookshop-related");
-		console.log("   steps in RCC skills can be skipped.\n");
-	}
 }

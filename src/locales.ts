@@ -49,7 +49,7 @@ export async function discoverLocales(): Promise<string[] | null> {
 	}
 
 	warn(
-		"Could not load /_rcc/locales.json. Ensure write-locales ran with --dest pointing to your build output directory.",
+		"Could not load /_rcc/locales.json. Ensure write-locales ran with --build-dir pointing to your build output directory.",
 	);
 	return null;
 }

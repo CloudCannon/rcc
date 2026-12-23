@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { assertBuildDir } from "./build-dir";
 import { CC_CONFIG_FILES } from "./cc-config-files";
 import { collectFieldTranslations } from "./field-translations";
 import { writeLocaleFile } from "./locale-file";
@@ -112,6 +113,7 @@ export async function writeLocales(
 		console.error("RCC: dest is required. Pass the build output directory.");
 		process.exit(1);
 	}
+	await assertBuildDir(dest, "write-locales");
 	let locales = options.locales;
 
 	const baseJsonPath = options.baseFile ?? path.join(roseyDir, "base.json");
@@ -293,9 +295,11 @@ async function validateDataConfig(
 	for (const locale of locales) {
 		// Anchored `locales_<code>:` match so `en` doesn't match `locales_en_GB`
 		// (and vice-versa), and a bare mention in a comment doesn't count.
-		const present = new RegExp(`(^|\\s)locales_${locale}:`, "m").test(
-			config.raw,
-		);
+		// Keys are quoted in JSON.
+		const present = new RegExp(
+			`(^|[\\s"'])locales_${locale}["']?\\s*:`,
+			"m",
+		).test(config.raw);
 		if (!present) missing.push(locale);
 	}
 

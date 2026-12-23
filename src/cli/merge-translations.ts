@@ -9,8 +9,8 @@ task file. Entries with no "value" are left for next time.
 
 Options:
   -l, --locale <code>    Locale to merge (required)
-  -s, --source <dir>     Directory with base.json and locales/ (default: config \`base\` and \`locales\`, else rosey)
-  -i, --input <path>     Task file (default: <source>/.rcc/translation-task-<code>.json)
+  --rosey-dir <dir>      Directory with base.json and locales/ (default: config \`base\` and \`locales\`, else rosey)
+  -i, --input <path>     Task file (default: <rosey-dir>/.rcc/translation-task-<code>.json)
   --dry-run              Print the result without changing any file
   -h, --help             Show this help message
 `;
@@ -20,7 +20,7 @@ export async function run(argv: string[]): Promise<void> {
 		args: argv,
 		options: {
 			locale: { type: "string", short: "l" },
-			source: { type: "string", short: "s" },
+			"rosey-dir": { type: "string" },
 			input: { type: "string", short: "i" },
 			"dry-run": { type: "boolean" },
 			help: { type: "boolean", short: "h" },
@@ -34,7 +34,7 @@ export async function run(argv: string[]): Promise<void> {
 	const dryRun = flags["dry-run"] ?? false;
 
 	const result = await mergeTranslations({
-		...resolveRoseyPaths(flags.source, resolveRoseyConfig()),
+		...resolveRoseyPaths(flags["rosey-dir"], resolveRoseyConfig()),
 		locale: flags.locale,
 		input: flags.input,
 		dryRun,

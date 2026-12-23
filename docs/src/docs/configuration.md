@@ -285,6 +285,6 @@ The connector discovers available locales by fetching `/_rcc/locales.json` at ru
 
 The `locales` array is required.
 
-The `write-locales --dest` command generates this file automatically. If you're using your own script instead of `write-locales`, you must produce this manifest yourself — see [write-locales: Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales).
+The `write-locales --build-dir` command generates this file automatically. If you're using your own script instead of `write-locales`, you must produce this manifest yourself — see [write-locales: Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales).
 
 No HTML attributes are needed for locale discovery.

@@ -51,6 +51,8 @@ export interface PrepareOptions extends LocaleOptions {
 	examples?: number;
 	/** Rosey's key separator. */
 	separator?: string;
+	/** Replace a task file that has unmerged translations. */
+	force?: boolean;
 }
 
 export interface PrepareResult {
@@ -168,6 +170,32 @@ function pickExamples(
 	return [...diverse, ...rest].slice(0, count);
 }
 
+/** Stop if replacing the task file would lose translations that are still needed. */
+async function checkUnmerged(
+	taskFile: string,
+	next: TranslationTask,
+): Promise<void> {
+	if (!fs.existsSync(taskFile)) return;
+	const previous = await readJson<Partial<TranslationTask>>(
+		taskFile,
+		"Fix it and run merge-translations, or pass --force to replace it.",
+	);
+	const flatten = (task: Partial<TranslationTask>): Record<string, TaskEntry> =>
+		Object.assign({}, task.untranslated, task.stale, task.reused);
+	const needed = flatten(next);
+	// `reused` values are filled in by prepare, so only a changed one counts.
+	const unmerged = Object.entries(flatten(previous)).filter(
+		([key, { value }]) =>
+			key in needed && value?.trim() && value !== needed[key].value,
+	);
+	if (unmerged.length > 0) {
+		throw new Error(
+			`${taskFile} has translations that haven't been merged (${unmerged.length}). ` +
+				"Run merge-translations first, or pass --force to replace the file.",
+		);
+	}
+}
+
 /** Write a task file holding only the entries that need a translation. */
 export async function prepareTranslations(
 	options: PrepareOptions,
@@ -237,6 +265,7 @@ export async function prepareTranslations(
 	);
 	if (hasWork) {
 		taskFile = options.output ?? defaultTaskFile(options);
+		if (!options.force) await checkUnmerged(taskFile, task);
 		await fs.promises.mkdir(path.dirname(taskFile), { recursive: true });
 		await fs.promises.writeFile(taskFile, JSON.stringify(task, null, 2));
 	}

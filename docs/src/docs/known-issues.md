@@ -56,7 +56,7 @@ A `data-rosey` element added to the source but not yet present in the locale fil
 
 - Confirm you're in the CloudCannon Visual Editor (not the Content Editor or a local dev server)
 - Check that the script is being imported — look for `RCC:` messages in the browser console
-- Ensure `write-locales --dest` ran successfully in your postbuild and `/_rcc/locales.json` is being served
+- Ensure `write-locales --build-dir` ran successfully in your postbuild and `/_rcc/locales.json` is being served
 - Ensure at least one `data-rosey` element exists inside the snapshot boundary
 - Check that a `<main>` element or `[data-rcc]` element exists on the page
 

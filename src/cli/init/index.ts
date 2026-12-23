@@ -1,3 +1,4 @@
+import { parseArgs } from "node:util";
 import { resolveRoseyConfig, resolveRoseyPaths } from "../../rosey-config";
 import {
 	buildPostbuildBlock,
@@ -35,43 +36,40 @@ interface InitFlags {
 }
 
 function parseFlags(argv: string[]): InitFlags {
-	const flags: InitFlags = {
-		yes: false,
-		locales: undefined,
-		defaultLanguage: undefined,
-		buildDir: undefined,
-		roseyDir: undefined,
-		useBuiltinWriteLocales: undefined,
-		contentAtRoot: undefined,
+	const { values } = parseArgs({
+		args: argv,
+		options: {
+			yes: { type: "boolean", short: "y" },
+			locales: { type: "string", short: "l" },
+			"default-language": { type: "string" },
+			"build-dir": { type: "string", short: "b" },
+			"rosey-dir": { type: "string" },
+			// Left out of --help. The docs cover using your own script.
+			"write-locales": { type: "boolean" },
+			"no-write-locales": { type: "boolean" },
+			"content-at-root": { type: "boolean" },
+			"no-content-at-root": { type: "boolean" },
+			// Accepted for existing scripts. They do nothing.
+			collection: { type: "boolean" },
+			"no-collection": { type: "boolean" },
+		},
+	});
+	return {
+		yes: values.yes ?? false,
+		locales: values.locales
+			?.split(",")
+			.map((s) => s.trim().toLowerCase())
+			.filter(Boolean),
+		defaultLanguage: values["default-language"],
+		buildDir: values["build-dir"],
+		roseyDir: values["rosey-dir"],
+		useBuiltinWriteLocales: values["no-write-locales"]
+			? false
+			: values["write-locales"],
+		contentAtRoot: values["no-content-at-root"]
+			? false
+			: values["content-at-root"],
 	};
-
-	for (let i = 0; i < argv.length; i++) {
-		const arg = argv[i];
-		if (arg === "--yes" || arg === "-y") {
-			flags.yes = true;
-		} else if ((arg === "--locales" || arg === "-l") && argv[i + 1]) {
-			flags.locales = argv[++i]
-				.split(",")
-				.map((s) => s.trim().toLowerCase())
-				.filter(Boolean);
-		} else if (arg === "--default-language" && argv[i + 1]) {
-			flags.defaultLanguage = argv[++i];
-		} else if ((arg === "--build-dir" || arg === "-b") && argv[i + 1]) {
-			flags.buildDir = argv[++i];
-		} else if (arg === "--rosey-dir" && argv[i + 1]) {
-			flags.roseyDir = argv[++i];
-		} else if (arg === "--write-locales") {
-			flags.useBuiltinWriteLocales = true;
-		} else if (arg === "--no-write-locales") {
-			flags.useBuiltinWriteLocales = false;
-		} else if (arg === "--content-at-root") {
-			flags.contentAtRoot = true;
-		} else if (arg === "--no-content-at-root") {
-			flags.contentAtRoot = false;
-		}
-	}
-
-	return flags;
 }
 
 const HELP_TEXT =
@@ -85,8 +83,6 @@ const HELP_TEXT =
 	"      --default-language <c> Default/source language (default: en)\n" +
 	"  -b, --build-dir <dir>      Build output directory (default: auto-detect or dist)\n" +
 	"      --rosey-dir <dir>      Rosey source directory (default: rosey)\n" +
-	"      --write-locales        Use built-in write-locales (default)\n" +
-	"      --no-write-locales     Use a custom locale generation script\n" +
 	"      --content-at-root      Serve default language at root URLs (default)\n" +
 	"      --no-content-at-root   Serve default language under a locale prefix\n" +
 	"  -h, --help                 Show this help message\n";
@@ -183,7 +179,7 @@ export async function run(argv: string[]): Promise<void> {
 		writePostbuild(ctx, answers);
 		removeSourceKey(ctx);
 		updateCloudCannonConfig(ctx, answers);
-		printInstructions(answers, { bookshopDetected: ctx.bookshopDetected });
+		printInstructions(answers);
 		return;
 	}
 
@@ -207,27 +203,6 @@ export async function run(argv: string[]): Promise<void> {
 		"What is the default/source language?",
 		flags.defaultLanguage ?? rosey.defaultLanguage ?? "en",
 	);
-
-	let useBuiltinWriteLocales: boolean;
-	if (flags.useBuiltinWriteLocales !== undefined) {
-		useBuiltinWriteLocales = flags.useBuiltinWriteLocales;
-	} else {
-		useBuiltinWriteLocales =
-			(await askSelect(
-				"How do you want to generate locale files from Rosey's base.json?",
-				[
-					{
-						label: "Use the built-in write-locales command",
-						value: "builtin",
-					},
-					{
-						label:
-							"Write my own script (e.g. for external translation services)",
-						value: "custom",
-					},
-				],
-			)) === "builtin";
-	}
 
 	let contentAtRoot: boolean;
 	if (flags.contentAtRoot !== undefined) {
@@ -259,7 +234,7 @@ export async function run(argv: string[]): Promise<void> {
 	const answers: WizardAnswers = {
 		locales,
 		defaultLanguage,
-		useBuiltinWriteLocales,
+		useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
 		contentAtRoot,
 		buildDir,
 		...(roseyDir === paths.roseyDir
@@ -316,5 +291,5 @@ export async function run(argv: string[]): Promise<void> {
 
 	updateCloudCannonConfig(ctx, answers);
 
-	printInstructions(answers, { bookshopDetected: ctx.bookshopDetected });
+	printInstructions(answers);
 }

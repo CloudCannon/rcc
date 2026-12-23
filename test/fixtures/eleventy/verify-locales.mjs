@@ -1,7 +1,7 @@
 // Eleventy assertions. Focus (deliberately narrow — the Astro fixture covers
 // markdown/toolbar/duplicates): the alternate `_site` build dir, both the Bookshop
 // and editable-regions render paths producing data-rosey keys, and 3-layer Rosey
-// config resolution (rosey.yml + ROSEY_LANGUAGES env + --source CLI flag).
+// config resolution (rosey.yml + ROSEY_LANGUAGES env + --rosey-dir CLI flag).
 import fs from "node:fs";
 
 const failures = [];
@@ -10,7 +10,7 @@ const check = (cond, msg) => {
 };
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf-8"));
 
-// dest resolves from rosey.yml `source: _site` (no --dest flag) → the manifest
+// dest resolves from rosey.yml `source: _site` (no --build-dir flag) → the manifest
 // lands under the alternate build dir, proving SSG-agnostic dir handling.
 check(fs.existsSync("_site/_rcc/locales.json"), "manifest should be written under _site/ (rosey.yml source)");
 const manifest = readJson("_site/_rcc/locales.json");

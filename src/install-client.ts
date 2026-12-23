@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { assertBuildDir } from "./build-dir";
 
 export const CLIENT_FILENAME = "client.mjs";
 
@@ -24,19 +25,7 @@ export async function installClient(
 		throw new Error("dest is required. Pass the build output directory.");
 	}
 
-	// A missing dest nearly always means this ran before the site build.
-	let destStat: fs.Stats;
-	try {
-		destStat = await fs.promises.stat(dest);
-	} catch {
-		throw new Error(
-			`Build output directory "${dest}" does not exist. Run install-client ` +
-				"after your site build, not before.",
-		);
-	}
-	if (!destStat.isDirectory()) {
-		throw new Error(`Build output directory "${dest}" is not a directory.`);
-	}
+	await assertBuildDir(dest, "install-client");
 
 	try {
 		await fs.promises.access(clientPath, fs.constants.R_OK);

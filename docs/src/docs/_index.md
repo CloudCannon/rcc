@@ -122,10 +122,10 @@ Create `.cloudcannon/postbuild` in your repo root. This runs after every CloudCa
 npx rosey generate --source dist
 
 # 2. Create/update locale JSON files + write the locale manifest
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 
 # 3. Copy the browser client to dist/_rcc/client.mjs (what Step 2 imports)
-npx rosey-cloudcannon-connector install-client --dest dist
+npx rosey-cloudcannon-connector install-client --build-dir dist
 
 # 4. Build the translated site with Rosey
 rm -rf ./_untranslated_site
@@ -133,9 +133,9 @@ mv ./dist ./_untranslated_site
 npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
 ```
 
-Adjust `--source dist` and `--default-language en` if your SSG outputs to a different directory or uses a different source language.
+Adjust `dist` and `--default-language en` if your SSG outputs to a different directory or uses a different source language.
 
-Steps 2 and 3 are independent — if you generate locale files with your own script instead of `write-locales`, you still run `install-client` exactly as above. Both resolve the build directory the same way (`--dest`, else `ROSEY_SOURCE`, else `source:` in your Rosey config), so on a site whose Rosey config already sets `source: dist` you can drop the flag entirely.
+Steps 2 and 3 are independent — if you generate locale files with your own script instead of `write-locales`, you still run `install-client` exactly as above. Both resolve the build directory the same way (`--build-dir`, else `ROSEY_SOURCE`, else `source:` in your Rosey config), so on a site whose Rosey config already sets `source: dist` you can drop the flag entirely.
 
 Step 3 is only needed if your layout imports the client by URL. On a bundled framework using the bare specifier, omit it — `init` detects those and leaves it out.
 
@@ -227,7 +227,7 @@ data_config:
 ```bash
 #!/usr/bin/env bash
 npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 rm -rf ./_untranslated_site
 mv ./dist ./_untranslated_site
 npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"

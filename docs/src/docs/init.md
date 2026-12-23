@@ -113,9 +113,9 @@ A default run produces:
 
 # Rosey
 npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist --locales fr,de
+npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist --locales fr,de
 
-npx rosey-cloudcannon-connector install-client --dest dist
+npx rosey-cloudcannon-connector install-client --build-dir dist
 
 rm -rf ./_untranslated_site
 mv ./dist ./_untranslated_site
