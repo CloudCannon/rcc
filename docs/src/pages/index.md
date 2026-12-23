@@ -52,7 +52,7 @@ The `init` wizard installs dependencies, writes the postbuild script, and config
 ## What's in the box
 
 - **A client-side injector** that auto-runs in the Visual Editor and does nothing outside it
-- **Three CLI tools** — [`init`](/docs/init/), [`write-locales`](/docs/write-locales/), and `install-client`
+- **Five CLI commands** — [`init`](/docs/init/), [`write-locales`](/docs/write-locales/), [`prepare-translations` and `merge-translations`](/docs/translation-commands/), and [`install-client`](/docs/ssg-setup/)
 - **[Stale translation detection](/docs/stale-translations/)** — when source text changes after a translation was reviewed, the element gets a grey-and-yellow dashed outline and the switcher shows a count badge, with a panel to resolve items individually or all at once
 - **[RTL support](/docs/rtl-support/)** — switching to Arabic, Hebrew, Farsi and friends flips the editing surface automatically
 

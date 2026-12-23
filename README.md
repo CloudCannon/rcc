@@ -162,7 +162,7 @@ Accurate stale detection and element activation depend on each element having a 
 
 ## Already Using an i18n System?
 
-If your site already uses Astro's built-in i18n, `astro-i18next`, `next-intl`, or another translation system, see the [migration guide](https://rosey.cc/docs/migrating-from-i18n/) for what changes and how to move to Rosey. There's also an agent skill (`make-site-multilingual`, whose "Migrating from an existing i18n system" appendix covers this) with detailed step-by-step instructions — run `npx skills add CloudCannon/agent-skills --all` to add it to your project.
+If your site already uses Astro's built-in i18n, `astro-i18next`, `next-intl`, or another translation system, see the [migration guide](https://rosey.cc/docs/migrating-from-i18n/) for what changes and how to move to Rosey. There's also an agent skill (`make-site-multilingual`) with detailed step-by-step instructions — run `npx skills add CloudCannon/agent-skills --all` to add it to your project.
 
 ## Documentation
 
@@ -174,6 +174,7 @@ Hosted at [rosey.cc](https://rosey.cc/). The site source is in [`docs/`](docs) �
 - **[Configuration](https://rosey.cc/docs/configuration/)** — Snapshot boundary, locale exclusion, CloudCannon config
 - **[init CLI](https://rosey.cc/docs/init/)** — Setup wizard reference: every flag, what it detects, and what it writes
 - **[write-locales CLI](https://rosey.cc/docs/write-locales/)** — CLI reference, programmatic API, locale file format
+- **[prepare-translations & merge-translations CLI](https://rosey.cc/docs/translation-commands/)** — Collect the text that needs translating, and put the translations back
 - **[AI-Powered Translation](https://rosey.cc/docs/ai-translation/)** — Using AI to translate locale files, and the agent skills for it
 - **[External Integrations](https://rosey.cc/docs/integrations/)** — Machine translation APIs, TMS platforms, CI-driven translation, and custom middleware
 - **[Stale Translation Detection](https://rosey.cc/docs/stale-translations/)** — Detecting and resolving out-of-date translations

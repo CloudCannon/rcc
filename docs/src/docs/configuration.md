@@ -271,7 +271,7 @@ If you need custom toolbar options (e.g. enabling `subscript`, disabling `image`
 
 ### Element type detection
 
-The connector auto-detects whether each element should use an inline (`"span"`) or block-level (`"block"`) editor based on its DOM content. Elements containing block-level children (e.g., a `<div>` wrapping `<p>` tags) get a block editor with paragraph formatting. Everything else (headings, paragraphs with inline text, spans, buttons) gets an inline editor. You can override this by adding `data-type="block"` or `data-type="span"` to the element.
+The editor type comes from the element's `data-type`. Without one, a rich text field gets a `block` editor if it contains block elements such as `<p>`, or a `text` editor if not. Everything else gets a plain `span` editor, which has no toolbar.
 
 ## Locale discovery
 

@@ -96,7 +96,7 @@ npx rosey build --source _untranslated_site --dest dist --default-language en --
 
 ### Replace `write-locales` entirely
 
-If your workflow doesn't need `write-locales` at all, replace it with your own script. See [write-locales: Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales) for the five requirements the connector expects (flat JSON structure, `original`/`value`/`_base_original` fields, locale manifest, and `data_config` entries).
+If your workflow doesn't need `write-locales` at all, replace it with your own script. See [write-locales: Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales) for what the connector expects.
 
 Keep `npx rosey-cloudcannon-connector install-client` in your postbuild regardless. It's a separate command that copies the browser client into your build output, independent of how locale files get generated — see [SSG Setup](/docs/ssg-setup/).
 
@@ -268,8 +268,8 @@ jobs:
       # Option A: trigger via CloudCannon API
       - name: Trigger CloudCannon build
         run: |
-          curl -X POST "https://api.cloudcannon.com/api/v1/sites/${{ secrets.CC_SITE_ID }}/builds" \
-            -H "Authorization: Bearer ${{ secrets.CC_API_KEY }}"
+          curl -X POST "https://app.cloudcannon.com/api/v0/sites/${{ secrets.CC_SITE_ID }}/builds" \
+            -H "X-API-KEY: ${{ secrets.CC_API_KEY }}"
 
       # Option B: push a no-op commit to trigger a rebuild via git
       # - uses: actions/checkout@v4

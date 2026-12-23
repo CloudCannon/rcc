@@ -145,7 +145,7 @@ The client only looks for `data-rosey`. How the surrounding element becomes edit
 
 ## Troubleshooting
 
-**Console shows `RCC: loaded` and nothing else.** The client loaded but bailed early. Add `data-rcc-verbose` to your `[data-rcc]` element (or `<main>`) and reload — the verbose log names the reason: no boundary found, no locales in the manifest, or no `data-rosey` elements inside the boundary.
+**Console shows `RCC: loaded` but there's no switcher.** The client loaded but stopped early. Look for a warning starting with `RCC:` in the console. It says whether the boundary, the locale manifest or the `data-rosey` elements are missing.
 
 **`Failed to resolve module specifier "rosey-cloudcannon-connector"`.** The layout is using the bare specifier on a generator that doesn't bundle. Switch to `/_rcc/client.mjs`.
 

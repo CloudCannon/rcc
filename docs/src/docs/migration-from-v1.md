@@ -33,7 +33,7 @@ This guide covers upgrading from RCC v1 (form-based YAML editing in CloudCannon'
 | **CloudCannon collection**    | `translations` collection with YAML files         | `data_config` entries for locale JSON files        |
 | **Staging site**              | Separate staging-to-production workflow           | Not needed — single site covers all cases          |
 
-For the complete itemised list of what was added and removed, see the [changelog](https://github.com/CloudCannon/rcc/blob/v2/CHANGELOG.md). The steps below cover everything you need to *do*.
+For the complete itemised list of what was added and removed, see the [changelog](https://github.com/CloudCannon/rcc/blob/main/CHANGELOG.md). The steps below cover everything you need to *do*.
 
 Two notes before you start:
 
@@ -229,7 +229,7 @@ npx rosey generate --source dist
 npx rosey-cloudcannon-connector write-locales --keep-unused --rosey-dir rosey --build-dir dist
 ```
 
-4. Run a remap script you write — for each new key with an empty `value`, find an old key with the same `original` text and copy the `value` across, e.g.
+4. Run a remap script you write — for each new key whose `value` is the same as its `original`, find an old key with the same `original` text and copy the `value` across, e.g.
 
 ```bash
 node scripts/remap-locale-keys.mjs
@@ -243,7 +243,7 @@ npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 
 Old keys can be identified because they won't have `_base_original` set (only keys present in `base.json` receive this field) — that's the signal your remap script uses to tell new keys from stale ones.
 
-A ready-to-adapt sample lives in this repo at [`scripts/remap-locale-keys.mjs`](https://github.com/CloudCannon/rcc/blob/v2/scripts/remap-locale-keys.mjs). It matches new keys to old translations by source text; copy it into your site and tweak the matching rule if your migration is fuzzier. Pass `--dry-run` to preview before writing.
+A ready-to-adapt sample lives in this repo at [`scripts/remap-locale-keys.mjs`](https://github.com/CloudCannon/rcc/blob/main/scripts/remap-locale-keys.mjs). It matches new keys to old translations by source text; copy it into your site and tweak the matching rule if your migration is fuzzier. Pass `--dry-run` to preview before writing.
 
 ### 9. Verify
 

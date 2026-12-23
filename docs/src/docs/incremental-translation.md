@@ -49,7 +49,7 @@ Rosey automatically adds `<html lang>`, `<meta http-equiv="content-language">`, 
 
 - **`data-rcc-exclude`** — Add this to the [snapshot boundary](/docs/configuration/#snapshot-boundary) to hide locales from the Visual Editor switcher on pages you haven't started translating. For example, `data-rcc-exclude="fr"` on a page's `<main>` hides the French locale button on that page only. See [Per-page locale exclusion](/docs/configuration/#per-page-locale-exclusion).
 
-- **Disabled elements** — Elements that exist in the DOM but have no corresponding entry in the locale file (e.g. content added after the last `write-locales` run) appear at 45% opacity with no inline editor, signaling that a build is needed before they become translatable.
+- **New content** — Text added since the last build can be translated straight away. It shows the source text, and the first edit adds it to the locale file.
 
 - **Stale detection** — When source text changes after a translation was made, the connector flags it with a grey-and-yellow dashed outline and a count badge on the locale switcher. This helps editors prioritize which translations need attention. See [Stale Translation Detection](/docs/stale-translations/).
 

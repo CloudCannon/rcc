@@ -62,7 +62,7 @@ A `data-rosey` element added to the source but not yet present in the locale fil
 
 **Nothing in the console at all** means the client never loaded. On a non-bundled SSG that's usually one of two things: the layout is importing the bare specifier `rosey-cloudcannon-connector` (which no browser can resolve — you'd see `Failed to resolve module specifier`), or `install-client` didn't run so `/_rcc/client.mjs` 404s. See [SSG Setup](/docs/ssg-setup/).
 
-**`RCC: loaded` and then nothing** means the client loaded but returned early. Add `data-rcc-verbose` to your `[data-rcc]` element (or `<main>`) and reload — the verbose log names which of the three early exits it hit (no boundary, no locales in the manifest, no `data-rosey` elements). Without that attribute those exits are silent, which reads as a broken editor rather than a configuration problem.
+**`RCC: loaded` but no switcher** means the client loaded but stopped early. Look for a warning starting with `RCC:` in the console. It says whether the boundary, the locale manifest or the `data-rosey` elements are missing. There's no warning when `data-rcc-exclude` hides every locale on the page.
 
 ### Translations aren't loading
 
@@ -86,4 +86,4 @@ A `data-rosey` element added to the source but not yet present in the locale fil
 - The connector pre-scans `_inputs` config from the original container at init time. If your `_inputs` rules don't apply to elements inside the snapshot boundary, the connector won't pick them up.
 - Remember that `type` is always forced to `"html"` — only toolbar options (bold, italic, link, styles, snippets, etc.) are inherited from your config. Because they ride on `options`, forcing the `type` doesn't drop any controls.
 - The connector passes the original element's raw `data-type` as the editor's `elementType`, mirroring CloudCannon's native editor. This matters for the toolbar: an inline `styles` dropdown (accented-text styles) only renders on a `text`/`block` editor, not a bare `span`. If a heading shows its styles menu in the Original view but an empty toolbar in a locale view, check the element carries `data-type` (Astro helpers like `Heading.astro` emit `data-type="text"`).
-- When an element has **no** `data-type`, the connector mirrors CloudCannon's default rule (see `cloudcannon-visual-editing` skill → `editable-regions.md`): a rich-text or source input defaults to `block`/`text`, everything else to `span`. It reads the input kind from the pre-scanned config (`type: html`/`markdown`) and the source flag — not from DOM shape alone — so a toolbar-backed field with no `data-type` doesn't silently become a plain-text `span`. The one residual gap: if config pre-scan misses an element (see above) *and* it has no `data-type`, it defaults to `span`.
+- For how the editor type is chosen when an element has no `data-type`, see [Element type detection](/docs/configuration/#element-type-detection).

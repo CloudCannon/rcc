@@ -98,7 +98,7 @@ After any of these actions, the stale indicator is removed and won't appear agai
 
 ## Lifecycle
 
-1. **Build time:** `write-locales` runs and sets `_base_original` to the current `base.json` original for every entry. It never modifies `value`, and only ever rewrites `original` to a string that says exactly the same thing — see [Serialization](#serialization) below.
+1. **Build time:** `write-locales` sets `_base_original` to the current source text for every entry. Your translations in `value` stay as they are. The exception is text translated in [its own content field](/docs/write-locales/#text-with-its-own-translation-field), such as a page title: its `value` is copied from that field on every build.
 2. **Source changes (in session):** An editor changes the source text in the Visual Editor. The next time they view a locale, the **live signal** flags the affected translations as stale right away — no save or rebuild needed.
 3. **Source changes (across builds):** When a source change is built, `write-locales` updates `_base_original`, creating a mismatch with `original`. The **build signal** then surfaces the staleness whenever the page is opened.
 4. **Editor time:** Editing a translation, or marking it reviewed, sets both `original` and `_base_original` to the reviewed source, clearing staleness. That is the last build's source text, unless the source was changed in the same session — then it's what's on the page, because nothing else has that content yet. (Writing both keeps the entry self-consistent even when resolving before a build; the next build's `_base_original` refresh reconciles harmlessly.)

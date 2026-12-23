@@ -49,6 +49,8 @@ Values fall back through `ROSEY_*` environment variables and then your `rosey.{y
 
 If `--locales` is omitted, the CLI scans `{rosey-dir}/locales/` for existing `.json` files and uses their filenames as locale codes. After the initial setup (where you specify locales explicitly), subsequent runs just work.
 
+Capitals don't matter in `--locales` or the config's `languages`. An existing file is used whatever its capitals, and a new one is lowercase.
+
 ```bash
 # First run — explicitly specify locales to create the files
 npx rosey-cloudcannon-connector write-locales --locales fr,de --build-dir dist
@@ -107,7 +109,6 @@ Each locale JSON file is a flat object keyed by Rosey translation keys:
 | `original` | The source text when the translation was last acknowledged or edited. May be rewritten to an equivalent serialization on build — never to different content |
 | `value` | The translated text (HTML) |
 | `_base_original` | The current source text from `base.json`, updated at build time. Required for [stale translation detection](/docs/stale-translations/) |
-
 | `_from_field` | `true` when the translation comes from [its own translation field](#text-with-its-own-translation-field). Set and removed on each build |
 | `_kept_original` | `true` when the text is deliberately the same as the original. Set by [`merge-translations`](/docs/translation-commands/#text-that-stays-the-same) |
 
@@ -183,7 +184,12 @@ Text may already be translated in the locale file when you add its field. While 
 
 ### Errors
 
-`write-locales` stops the build, before changing any file, when a marker:
+`write-locales` exits with an error if:
+
+- the build folder doesn't exist
+- a locale file isn't valid JSON. That file is left as it is.
+
+It also exits with an error, before changing any file, when a translation field's marker:
 
 - is on an element whose key isn't in `base.json`
 - is on an element without a named `data-rosey` key, or for an attribute with no `data-rosey-attrs-explicit` key
@@ -194,7 +200,7 @@ It only warns when elements sharing a key have different translations, and uses 
 
 ## Postbuild pipeline
 
-The typical `.cloudcannon/postbuild` script runs four commands in sequence:
+The typical `.cloudcannon/postbuild` script runs these commands in sequence:
 
 ```bash
 #!/usr/bin/env bash
@@ -247,10 +253,11 @@ If you roll your own workflow, here's what the connector expects:
 3. **Each entry should have a `_base_original` field** if you want [stale translation detection](/docs/stale-translations/). It isn't native to Rosey — it stores the current source text so the connector can detect when the original has changed since the translation was last reviewed. Without it, stale detection is skipped for that entry.
 4. **A locale manifest** at `{build-dir}/_rcc/locales.json` — a JSON object with a `locales` array (see [Manifest format](#manifest-format) above): `{ "locales": ["fr", "de"] }`
 5. **Matching `data_config` entries** in `cloudcannon.config.yml` following the `locales_{code}` naming convention
+6. **Translation fields**, if your site uses [them](#text-with-its-own-translation-field). Copy the translations in `data-rosey-value` and `data-rosey-value-attrs` into the locale files, then remove those attributes from the built pages
 
 Note that only the locale files and the manifest are `write-locales`' job. Getting the browser client into your build output is a separate command, `install-client`, so replacing `write-locales` doesn't affect it — keep that line in your postbuild either way. It writes to the same `_rcc` directory but neither command touches the other's output. See [SSG Setup](/docs/ssg-setup/).
 
-You could also use `write-locales` as your baseline and run your own middleware on top — for example, calling an external translation API to fill in empty `value` fields before handing off to Rosey.
+You could also run your own script after `write-locales`, such as one that calls a translation API. Use [`prepare-translations`](/docs/translation-commands/) to collect the entries that need translating: it leaves out text marked as kept the same, and text with its own translation field.
 
 For detailed integration patterns — pipeline insertion points, machine translation examples, TMS sync, CI-driven workflows — see [External Integrations](/docs/integrations/).
 

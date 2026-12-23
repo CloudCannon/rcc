@@ -32,15 +32,11 @@ It runs interactively by default. Pass `--yes` to run headless, for CI and agent
 | `--default-language <code>` | Default/source language (default: `en`) |
 | `-b, --build-dir <dir>` | Build output directory (default: auto-detected, else `dist`) |
 | `--rosey-dir <dir>` | Rosey source directory (default: `rosey`) |
-| `--write-locales` | Use the built-in `write-locales` command (default) |
-| `--no-write-locales` | Scaffold a placeholder for your own locale generation script instead |
 | `--content-at-root` | Serve the default language at root URLs (default) |
 | `--no-content-at-root` | Serve the default language under a locale prefix, with a redirect at the root |
 | `-h, --help` | Show help |
 
-Locale codes are trimmed and lowercased, so `--locales "FR, de"` becomes `fr,de`.
-
-The paired `--x` / `--no-x` flags all default to the positive form. Passing `--write-locales` or `--content-at-root` explicitly is therefore a no-op — useful for being explicit in a CI script, but not required.
+Locale codes are trimmed and lowercased, so `--locales "FR, de"` becomes `fr,de`. A locale that already has a file keeps that file's name, such as `pt-BR.json`.
 
 ### Where defaults come from
 
@@ -124,7 +120,7 @@ npx rosey build --source _untranslated_site --dest dist --default-language en --
 
 `--no-content-at-root` drops the `--default-language-at-root` flag from the last line. A detected bundled framework drops the `install-client` line.
 
-With `--no-write-locales`, the `write-locales` call is replaced by a commented TODO block naming the three things your own script has to do — read `base.json`, write the per-locale files, and write the manifest to `{buildDir}/_rcc/locales.json`. See [Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales) for the full contract.
+To use your own script with `write-locales`, or instead of it, edit the build commands afterwards. See [External Integrations](/docs/integrations/) and [Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales).
 
 ### 3. Removes a `source` key from your CloudCannon config
 
@@ -148,7 +144,7 @@ data_config:
 
 To make the locale files browsable in the sidebar as well, see [Editing locale files as a collection](/docs/configuration/#editing-locale-files-as-a-collection).
 
-This step is additive and idempotent: existing `locales_*` entries and an existing `locales` collection are left as they are, so re-running `init` to add a locale won't disturb the others. With no CloudCannon config present, one is created. A `.cjs` config can't be modified programmatically, so the entries are printed for you to paste.
+Existing `locales_*` entries are left as they are, so you can re-run `init` to add a locale. With no CloudCannon config present, one is created. A `.cjs` config can't be modified programmatically, so the entries are printed for you to paste.
 
 ### 5. Prints next steps
 
@@ -158,7 +154,6 @@ The parts `init` can't do for you:
 2. Make sure your root `<html>` tag carries the right `lang` attribute
 3. Tag translatable elements with `data-rosey` — see [Tagging Content](/docs/tagging-content/)
 4. Import the client in your layout, in the form matching your SSG — see [SSG Setup](/docs/ssg-setup/)
-5. Build once and run `rosey generate` to create the initial `base.json`
 
 ## Re-running init
 
