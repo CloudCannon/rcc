@@ -713,7 +713,12 @@ async function init(): Promise<void> {
 	const container =
 		document.querySelector<HTMLElement>("[data-rcc]") ??
 		document.querySelector<HTMLElement>("main");
-	if (!container) return;
+	if (!container) {
+		warn(
+			"No <main> or [data-rcc] element found, so the locale switcher can't be shown.",
+		);
+		return;
+	}
 
 	const allLocales = await discoverLocales();
 	if (!allLocales || allLocales.length === 0) return;

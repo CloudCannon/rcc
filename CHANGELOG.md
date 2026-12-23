@@ -38,6 +38,8 @@ copy, and Rosey builds from the old one.
   `data-rcc-translation-root` are now documented. See
   [Styling the locale view](https://rosey.cc/docs/configuration/#styling-the-locale-view).
 - **`--version`** prints the installed version.
+- **A console warning when a page has no `<main>` or `data-rcc` element.** The
+  locale switcher doesn't appear on these pages, and nothing said why.
 
 ### Changed
 

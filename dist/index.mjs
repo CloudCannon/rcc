@@ -1819,7 +1819,12 @@ async function init() {
   state.api = api.useVersion("v1", true);
   console.log("RCC: loaded");
   const container = document.querySelector("[data-rcc]") ?? document.querySelector("main");
-  if (!container) return;
+  if (!container) {
+    warn(
+      "No <main> or [data-rcc] element found, so the locale switcher can't be shown."
+    );
+    return;
+  }
   const allLocales = await discoverLocales();
   if (!allLocales || allLocales.length === 0) return;
   const excludeAttr = container.getAttribute("data-rcc-exclude");
