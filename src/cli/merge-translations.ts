@@ -50,6 +50,8 @@ export async function run(argv: string[]): Promise<void> {
 		console.log(
 			`RCC: Merged ${merged.length} translations into ${result.localeFile} and removed ${result.taskFile}`,
 		);
+	} else if (blank.length === 0) {
+		console.log("RCC: Nothing merged.");
 	} else {
 		console.log(
 			`RCC: Nothing merged. Fill in each "value" in ${result.taskFile} and run this again.`,

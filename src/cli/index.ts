@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { run as init } from "./init";
 import { run as installClient } from "./install-client";
 import { run as mergeTranslations } from "./merge-translations";
@@ -21,7 +23,8 @@ function printUsage(): void {
 			"  prepare-translations  Collect a locale's entries that need translating into a task file\n" +
 			"  merge-translations    Merge a filled-in task file into its locale file\n" +
 			"  install-client        Copy the browser client into your build output (non-bundled SSGs)\n\n" +
-			"Run rosey-cloudcannon-connector <command> --help for command-specific options.\n",
+			"Run rosey-cloudcannon-connector <command> --help for command-specific options,\n" +
+			"or --version for the installed version.\n",
 	);
 }
 
@@ -30,6 +33,12 @@ const subcommand = args[0];
 
 if (!subcommand || subcommand === "--help" || subcommand === "-h") {
 	printUsage();
+	process.exit(0);
+}
+
+if (subcommand === "--version" || subcommand === "-v") {
+	const file = path.join(__dirname, "../../package.json");
+	console.log(JSON.parse(fs.readFileSync(file, "utf-8")).version);
 	process.exit(0);
 }
 

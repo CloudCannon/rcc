@@ -80,8 +80,11 @@ function readConfigFile(cwd: string): RoseyConfig {
 			return file.endsWith(".json")
 				? fromObject(JSON.parse(raw))
 				: fromYaml(raw);
-		} catch {
-			return {}; // malformed config — fall back to env/CLI/defaults
+		} catch (err) {
+			console.warn(
+				`RCC: Could not read ${file}, so its settings are ignored.\n${(err as Error).message}`,
+			);
+			return {};
 		}
 	}
 

@@ -37,6 +37,7 @@ copy, and Rosey builds from the old one.
   `<html data-rcc-locale-active="fr">`, so CSS can target one language. It and
   `data-rcc-translation-root` are now documented. See
   [Styling the locale view](https://rosey.cc/docs/configuration/#styling-the-locale-view).
+- **`--version`** prints the installed version.
 
 ### Changed
 
@@ -77,6 +78,8 @@ copy, and Rosey builds from the old one.
 - **Capitals in locale codes.** `pt-BR` was saved as `pt-br.json` from `--locales`
   and `pt-BR.json` from the Rosey config. Both now use the existing file, or
   create a lowercase one. `init` does the same.
+- **A Rosey config with a syntax error** was ignored without saying so. The
+  commands now print a warning.
 - **YAML in the Rosey config.** A comment after a list item, such as
   `- fr # French`, was read as part of the locale code.
 - **YAML in `init`:**

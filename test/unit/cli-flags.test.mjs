@@ -124,3 +124,31 @@ test("an existing locale file keeps its case, and a new one is lowercase", () =>
 	assert.match(config, /locales_pt-BR:\n +path: rosey\/locales\/pt-BR\.json/);
 	assert.match(config, /locales_en-gb:/);
 });
+
+test("--version prints the package version", () => {
+	const pkg = new URL("../../package.json", import.meta.url);
+	const { version } = JSON.parse(fs.readFileSync(pkg, "utf-8"));
+	assert.equal(site().run("--version").stdout.trim(), version);
+});
+
+test("a Rosey config that can't be parsed is reported", () => {
+	for (const file of ["rosey.yml", "rosey.json"]) {
+		const { run } = site({ [file]: "{ source: [dist" });
+		const { status, stderr } = run("write-locales", "-b", "dist", "-l", "fr");
+		assert.equal(status, 0);
+		assert.ok(stderr.includes(`Could not read ${file}`), stderr);
+	}
+});
+
+test("merge only asks for values when some are blank", () => {
+	const task = (value) => ({
+		"rosey/locales/fr.json": "{}",
+		"rosey/.rcc/translation-task-fr.json": JSON.stringify({
+			untranslated: { gone: { original: "Hello", value } },
+		}),
+	});
+	const merge = (value) =>
+		site(task(value)).run("merge-translations", "-l", "fr").stdout;
+	assert.match(merge(""), /Fill in each/);
+	assert.doesNotMatch(merge("Bonjour"), /Fill in each/);
+});

@@ -16685,7 +16685,11 @@ function readConfigFile(cwd) {
     }
     try {
       return file.endsWith(".json") ? fromObject(JSON.parse(raw)) : fromYaml(raw);
-    } catch {
+    } catch (err) {
+      console.warn(
+        `RCC: Could not read ${file}, so its settings are ignored.
+${err.message}`
+      );
       return {};
     }
   }
