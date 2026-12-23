@@ -48,9 +48,7 @@ Before migrating, make sure all translations are saved and up to date. Run a fin
 
 ### 2. Move Rosey into your build script
 
-Delete the v1 commands from `.cloudcannon/postbuild` and add the v2 scripts to `package.json`, so local builds are translated too. The key differences: no `tag` command, `write-locales` instead of `generate`, an `install-client` step (v1 had no client-side component at all), and an `--exclusions` override so JSON assets (like the `_rcc` manifest and `_cloudcannon/info.json`) pass through the Rosey build.
-
-**v1**, in `.cloudcannon/postbuild`:
+Delete these v1 commands from `.cloudcannon/postbuild`, and the file itself if nothing is left:
 
 ```bash
 #!/usr/bin/env bash
@@ -61,26 +59,7 @@ mv ./dist ./untranslated_site
 npx rosey build --source untranslated_site --dest dist --default-language-at-root
 ```
 
-**v2**, in `package.json`, keeping your own site build command in place of `eleventy`:
-
-```json
-{
-  "scripts": {
-    "build": "rm -rf dist && eleventy && npm run rosey",
-    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
-    "rosey:generate": "rosey generate --source dist",
-    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
-    "rosey:client": "rosey-cloudcannon-connector install-client --build-dir dist",
-    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
-  }
-}
-```
-
-Keep the `rm -rf dist` unless your SSG empties its output folder itself — see [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build).
-
-Check the build command in your CloudCannon site settings is `npm run build`.
-
-`install-client` is only needed if your layout imports the client by URL rather than as a bare specifier — that is, on any SSG that doesn't bundle browser JS. It's harmless to include either way. See step 4.
+Then add the v2 scripts to `package.json`, as shown in [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build). They also run in local builds, so the site is translated there too.
 
 ### 3. Update `cloudcannon.config.yml`
 
@@ -121,56 +100,11 @@ If you had `collection_groups` referencing `translations`, remove that entry too
 
 ### 4. Add the client-side script
 
-Import the connector in your site's layout file. This is new in v2 — v1 had no client-side component.
+v2 adds a script to your layout, which shows the locale switcher in the Visual Editor. Add it as shown in [Getting Started: Step 2](/docs/#step-2-import-the-script-in-your-layout).
 
-```html
-<script>
-  if (window?.inEditorMode) {
-    import("rosey-cloudcannon-connector");
-  }
-</script>
-```
+Only text inside `<main>` can be translated in the Visual Editor by default. To include your header and footer, put `data-rcc` on an element that wraps them and `<main>`. See [Snapshot boundary](/docs/configuration/#snapshot-boundary).
 
-Place this inside the `<body>`, before or after your `<main>` element. See [Getting Started: Step 2](/docs/#step-2-import-the-script-in-your-layout) for more detail.
-
-**Framework note:** The import above works in Astro and other Vite-based frameworks because Vite bundles `node_modules` imports automatically. On **11ty, Hugo, Jekyll** and other non-bundled SSGs the browser can't resolve a package name, so add `install-client` to your build (step 2 above) and import the URL it writes instead:
-
-```html
-<script>
-  if (window?.inEditorMode) {
-    import("/_rcc/client.mjs").catch(console.error);
-  }
-</script>
-```
-
-No build configuration is needed for this on any generator — `install-client` runs after your site build and copies the client into the output directory. See [SSG Setup](/docs/ssg-setup/) for the layout snippet in each generator's template language.
-
-### 5. Set the snapshot boundary
-
-v1 had no client-side component, so no snapshot boundary was needed. v2 clones a container when switching locales and needs to know which part of the page contains translatable content.
-
-If your header and footer contain translatable text (nav links, copyright, etc.), wrap them alongside `<main>` in a `data-rcc` element:
-
-```html
-<body>
-  <div data-rcc>
-    <Header />
-    <main>
-      <slot />
-    </main>
-    <Footer />
-  </div>
-  <script>
-    if (window?.inEditorMode) {
-      import("rosey-cloudcannon-connector");
-    }
-  </script>
-</body>
-```
-
-If only `<main>` content is translatable, you can skip `data-rcc` — the connector falls back to `<main>` automatically.
-
-### 6. Clean up v1 artifacts
+### 5. Clean up v1 artifacts
 
 Remove files and config that v2 doesn't use:
 
@@ -182,9 +116,9 @@ Remove files and config that v2 doesn't use:
 - **Remove** `generateRoseyId` **imports** — replace with static key strings (or replace with your own helper function, if needed)
 - **Remove the `declare module 'rosey-cloudcannon-connector/utils'`** line from your TypeScript declarations (e.g. `env.d.ts`)
 
-### 7. Replace content-derived keys with static keys
+### 6. Replace content-derived keys with static keys
 
-v1 recommended using `generateRoseyId()` to slugify element text as the Rosey key. v2 recommends **static, descriptive keys** that don't change when content changes. This works better with stale translation detection — when the source text changes, the key stays stable and the connector flags the translation as stale. You can however stick with the content-as-key approach if it suits your usecase, and you don't mind not getting stale translation detection. Whichever approach you decide to use for constructing Rosey keys is ultimately up to you.
+v2 has no `generateRoseyId()`. Use a descriptive key instead, so a changed heading is flagged as [stale](/docs/stale-translations/) and keeps its translation:
 
 **v1 (Astro example):**
 
@@ -201,58 +135,37 @@ import { generateRoseyId } from "rosey-cloudcannon-connector/utils";
 <h1 data-rosey="hero-title">{heading.text}</h1>
 ```
 
-#### Strategies by component type
+To keep using the text as the key, slugify it yourself. This suits short text, such as nav links and tags. See [Choosing good keys](/docs/tagging-content/#choosing-good-keys).
 
-**Single-instance elements** (hero headings, copyright text): Use descriptive static keys like `"heading"`, `"copyright"`. Namespacing via `data-rosey-ns` on a parent provides uniqueness.
-
-**Iterated data arrays** (nav links, footer links): Use a simple inline transform of the text content as the key. Since link text is short and stable, `link.text.toLowerCase().replace(/\s+/g, "-")` produces keys like `blog`, `github` — readable and stable unless the link text itself changes.
-
-**Tags and categories**: Tags are typically already lowercase slugs (e.g. `"seo"`, `"tailwind"`). Use the tag value directly as the `data-rosey` key.
-
-**Rendered markdown blocks**: v1 used `data-rosey-tagger` to auto-tag individual elements inside rendered markdown. v2 removes the auto-tagger. Instead, wrap the entire markdown block in a single `data-rosey` tag:
+v2 has no auto-tagger either. For rendered markdown, put one `data-rosey` on the element around it:
 
 ```astro
 <div class="markdown-text" data-rosey="markdown" set:html={markdownContent} />
 ```
 
-This translates the full block as one unit, which works for shorter content. For pages with large body content (blog posts, documentation), consider the split-by-directory approach instead — where body content lives in per-locale content collections and Rosey handles only shared UI strings (nav, footer, breadcrumbs). You can use both on the same site (split-by-directory for blog posts, Rosey for everything else), but they are alternatives for any given piece of content.
+For long content, such as blog posts, use [split-by-directory](/docs/split-by-directory/) instead.
 
 #### Locale picker links
 
 If your site has a visitor-facing locale picker, add `data-rosey-ignore` to the picker's `<a>` tags. Rosey rewrites internal links to add locale prefixes — without `data-rosey-ignore`, the "switch to English" link on a French page would be rewritten to point to the French version.
 
-### 8. Remap existing translations
+### 7. Remap existing translations
 
-> **Important:** Changing Rosey keys means existing translations won't match the new keys. You need to remap translations from old keys to new ones before the old keys are cleaned up.
+Your existing translations are saved under the old keys, so copy them to the new ones. **Do this before running `npm run build` or pushing**, because a normal build removes keys that are no longer on the site.
 
-By default, `write-locales` removes keys that are no longer in `base.json`. To preserve old keys long enough to remap their translations, use the `--keep-unused` flag:
-
-1. Build the site with your new v2 keys in place
-2. Run `rosey generate` to produce a `base.json` with the new keys
-3. Run `write-locales --keep-unused` — this adds new entries alongside the old translated entries without deleting anything
+1. Copy [`remap-locale-keys.mjs`](https://github.com/CloudCannon/rcc/blob/main/scripts/remap-locale-keys.mjs) into your site's `scripts` folder. It matches old and new keys by their source text.
+2. Build your site with your SSG's own command, such as `npx eleventy`.
+3. Add the new keys, keeping the old ones, then copy the translations across:
 
 ```bash
 npx rosey generate --source dist
 npx rosey-cloudcannon-connector write-locales --keep-unused --rosey-dir rosey --build-dir dist
-```
-
-4. Run a remap script you write — for each new key whose `value` is the same as its `original`, find an old key with the same `original` text and copy the `value` across, e.g.
-
-```bash
 node scripts/remap-locale-keys.mjs
 ```
 
-5. Run `write-locales` again **without** the flag to clean up orphaned old keys
+Add `--dry-run` to the last command to preview it. Check the locale files, then run `npm run build`, which removes the old keys.
 
-```bash
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-```
-
-Old keys can be identified because they won't have `_base_original` set (only keys present in `base.json` receive this field) — that's the signal your remap script uses to tell new keys from stale ones.
-
-A ready-to-adapt sample lives in this repo at [`scripts/remap-locale-keys.mjs`](https://github.com/CloudCannon/rcc/blob/main/scripts/remap-locale-keys.mjs). It matches new keys to old translations by source text; copy it into your site and tweak the matching rule if your migration is fuzzier. Pass `--dry-run` to preview before writing.
-
-### 9. Verify
+### 8. Verify
 
 After completing the migration:
 
@@ -262,4 +175,4 @@ After completing the migration:
 4. Switch to a locale and verify translations load
 5. Make an edit and confirm it saves
 
-If the switcher doesn't appear, check the [troubleshooting guide](/docs/known-issues/#troubleshooting).
+If the switcher doesn't appear, check the [troubleshooting guide](/docs/troubleshooting/).

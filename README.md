@@ -13,7 +13,7 @@ The connector auto-detects all `data-rosey` tagged elements on the page, injects
 - Translatable elements tagged with `data-rosey` attributes
 - CloudCannon Visual Editor enabled
 
-> **No existing editing setup required.** The connector does not depend on editable regions, or Bookshop. It creates its own inline editors on every `data-rosey` element — sites with no editing infrastructure still get full visual translation editing. Editable regions and Bookshop are compatible enhancements (the connector handles them automatically), not prerequisites.
+> **No existing editing setup required.** The connector creates its own inline editors on every `data-rosey` element. Editable regions and Bookshop are compatible enhancements (the connector handles them automatically), not prerequisites.
 
 ## Install
 
@@ -53,56 +53,7 @@ After running `init`, you still need to:
 <h1 data-rosey="hero:title">Welcome to my site</h1>
 ```
 
-1. **Import the script** in your layout (Astro example):
-
-```astro
-<script>
-  if (window?.inEditorMode) {
-    import("rosey-cloudcannon-connector");
-  }
-</script>
-```
-
-See the [full setup guide](https://rosey.cc/docs/) for detailed explanations and all available `init` flags.
-
-### Manual Setup
-
-If you prefer to configure things yourself, the steps `init` automates are:
-
-**1. Add `data_config`** entries to `cloudcannon.config.yml`:
-
-```yaml
-data_config:
-  locales_fr:
-    path: rosey/locales/fr.json
-  locales_de:
-    path: rosey/locales/de.json
-```
-
-**2. Add Rosey to your build** in `package.json`. Keep your own site build command in place of `eleventy`:
-
-```json
-{
-  "scripts": {
-    "build": "rm -rf dist && eleventy && npm run rosey",
-    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
-    "rosey:generate": "rosey generate --source dist",
-    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
-    "rosey:client": "rosey-cloudcannon-connector install-client --build-dir dist",
-    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
-  }
-}
-```
-
-**Empty the output folder at the start of `build`**, as `rm -rf dist` does here. Eleventy, Hugo and some others leave old files in place, so Rosey would find the `/fr/` pages from your last local build, treat them as pages your SSG built, and stop updating them. Astro empties it for you. On Hugo, use `hugo --cleanDestinationDir`.
-
-In your CloudCannon site settings, check the build command is `npm run build`, so CloudCannon and your local builds run the same steps.
-
-The `--exclusions` flag overrides Rosey's default (`\.(html?|json)$`) so that JSON files like `_rcc/locales.json` and `_cloudcannon/info.json` flow through the build as assets. Without it, those files are excluded and must be manually copied back.
-
-> **Note: Rosey JSON translation users.** If your site uses [Rosey's JSON translation feature](https://rosey.app/docs/translating-json/) (`.rosey.json` schema files), be aware that this exclusion override lets all JSON files pass through as-is — including any JSON data files that Rosey would normally process via their `.rosey.json` schemas. If you use both the RCC and Rosey JSON translation, you may need a more targeted exclusion regex (e.g. keeping specific JSON files excluded) or handle the translated JSON output separately.
-
-**3. Import the client** in your layout. `install-client` puts it in your build output, so this works on any SSG:
+2. **Import the script** in your layout:
 
 ```html
 <script>
@@ -112,7 +63,9 @@ The `--exclusions` flag overrides Rosey's default (`\.(html?|json)$`) so that JS
 </script>
 ```
 
-On Astro and other bundled frameworks you can import the bare specifier `rosey-cloudcannon-connector` instead and skip `install-client`. On 11ty, Hugo, Jekyll and anything else that doesn't bundle browser JS, the URL form is required — see **[SSG Setup](https://rosey.cc/docs/ssg-setup/)**.
+On Astro and other bundled frameworks, import `rosey-cloudcannon-connector` instead. See [SSG Setup](https://rosey.cc/docs/ssg-setup/).
+
+See the [init CLI reference](https://rosey.cc/docs/init/) for all the flags. To set things up yourself instead of running `init`, follow [Getting Started](https://rosey.cc/docs/).
 
 ## Data Attributes
 
@@ -135,37 +88,13 @@ The connector sets these itself while a translation is showing. Use them for sty
 | `data-rcc-locale-active="{code}"` | `<html>`          | The locale showing                     |
 | `data-rcc-translation-root`       | Snapshot boundary | The content being shown in that locale |
 
-## Bookshop Compatibility
-
-Sites using [Bookshop](https://github.com/CloudCannon/bookshop) for component-based live editing work out of the box. The connector automatically detects Bookshop's live-editing markers and pauses its re-rendering cycle during locale view, preventing conflicts between Bookshop's component rendering and the connector's inline translation editors. Switching back to "Original" fully restores Bookshop live editing.
-
 ## AI-Powered Translation
 
-Rosey locale files are flat JSON with a predictable three-field structure per entry (`original`, `value`, `_base_original`). This makes them ideal for AI translation — untranslated entries are instantly detectable (`value === original`), stale entries are flagged (`original !== _base_original`), and already-translated content is left untouched. No wasted tokens, reviewable diffs, idempotent runs.
-
-Two commands handle the locale file for an agent, a script or a person. `prepare-translations` collects the text that needs work into a small task file, and `merge-translations` puts the finished translations back:
-
-```bash
-npx rosey-cloudcannon-connector prepare-translations --locale fr
-# fill in each "value" in rosey/.rcc/translation-task-fr.json
-npx rosey-cloudcannon-connector merge-translations --locale fr
-```
-
-Neither command translates anything itself. See [prepare-translations & merge-translations](https://rosey.cc/docs/translation-commands/).
-
-Agent skills that guide AI coding assistants through translation and setup workflows live in [CloudCannon/agent-skills](https://github.com/CloudCannon/agent-skills). Add them to your project:
-
-```bash
-npx skills add CloudCannon/agent-skills --all
-```
-
-See [AI-Powered Translation](https://rosey.cc/docs/ai-translation/) for the full guide.
+`prepare-translations` collects the text that needs translating into a small task file, and `merge-translations` puts the finished translations back. An AI agent, a script or a person can fill in the file. For agent skills that guide the whole process, run `npx skills add CloudCannon/agent-skills --all`. See [AI-Powered Translation](https://rosey.cc/docs/ai-translation/).
 
 ## Stale Translation Detection
 
-When the source text of an element changes after it was last translated, the connector flags the translation as stale. In the Visual Editor, stale elements get a grey-and-yellow dashed outline, and the locale switcher FAB shows a count badge. Clicking a locale button reveals a panel where editors can resolve stale items individually or all at once. Editing a translation auto-resolves its stale flag. See [Stale Translation Detection](https://rosey.cc/docs/stale-translations/) for details.
-
-Accurate stale detection and element activation depend on each element having a unique, stable Rosey key — see [Tagging Content: Key uniqueness and stability](https://rosey.cc/docs/tagging-content/#key-uniqueness-and-stability) for guidance on avoiding key collisions in repeating structures. Elements whose key has no entry in the locale file yet (e.g. newly added content before a build has run) are still editable — they show the source text as a fallback, and the first edit creates a new locale entry for that key. See [Tagging Content: Elements with no locale entry yet](https://rosey.cc/docs/tagging-content/#elements-with-no-locale-entry-yet).
+When source text changes after it was translated, the Visual Editor outlines the translation and shows a count on the locale switcher, so editors can update it or mark it as reviewed. See [Stale Translation Detection](https://rosey.cc/docs/stale-translations/).
 
 ## Already Using an i18n System?
 
@@ -188,7 +117,7 @@ Hosted at [rosey.cc](https://rosey.cc/). The site source is in [`docs/`](docs) �
 - **[Split-by-Directory Translation](https://rosey.cc/docs/split-by-directory/)** — Translating body content via per-locale content collections alongside Rosey
 - **[Incremental Translation](https://rosey.cc/docs/incremental-translation/)** — Strategies for translating your site progressively (fallback content, branching workflows)
 - **[RTL Support](https://rosey.cc/docs/rtl-support/)** — Right-to-left language support (Arabic, Hebrew, Farsi, etc.)
-- **[Known Issues & Troubleshooting](https://rosey.cc/docs/known-issues/)** — Common issues and workarounds
+- **[Troubleshooting](https://rosey.cc/docs/troubleshooting/)** — Fixes for common problems
 - **[Migrating from an Existing i18n System](https://rosey.cc/docs/migrating-from-i18n/)** — Migration guide for sites using Astro i18n, astro-i18next, or other translation systems
 - **[Migrating from v1](https://rosey.cc/docs/migration-from-v1/)** — Step-by-step guide for upgrading from RCC v1
 

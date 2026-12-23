@@ -26,43 +26,15 @@ Add `data-rosey` to any element that contains translatable text. The attribute v
 
 ### Choosing good keys
 
-The key you put in `data-rosey` determines how translations are tracked across builds. There are three common strategies — pick the one that fits your workflow.
+There are three common ways to choose keys:
 
-#### Static descriptive keys (recommended)
+- **Descriptive names (recommended):** such as `homepage:hero-title`. They're easy to read, and when the source text changes, the translation is flagged as [stale](/docs/stale-translations/).
+- **The text itself:** such as a slug of the heading. Changed text gets a new key, so it shows as untranslated instead of stale, and the next build removes the old translation.
+- **UUIDs:** best for arrays that editors manage in CloudCannon. The key stays the same when items are edited or reordered, but is harder to read in the locale file.
 
-Use **static, descriptive keys** that don't change when the content changes. When the source text changes, the key stays stable and the connector flags the translation as [stale](/docs/stale-translations/) rather than creating a new entry. This gives translators a clear signal that a specific translation needs updating, along with a diff of what changed.
+#### UUIDs for array items
 
-```html
-<h1 data-rosey="homepage:hero-title">Welcome to Sendit</h1>
-<p data-rosey="homepage:hero-subtitle">Email marketing made easy</p>
-```
-
-This is the recommended default for most sites. Keys are readable in the locale file, stale detection works fully, and keys survive content edits.
-
-#### Content as the key
-
-You can use the element's text content (or a slugified version) as the key. This was v1's default approach via `generateRoseyId()` and remains valid in v2.
-
-```astro
-<h1 data-rosey={heading.text.toLowerCase().replace(/\s+/g, "-")}>
-  {heading.text}
-</h1>
-<!-- If heading.text is "Welcome to Sendit", key is "welcome-to-sendit" -->
-```
-
-The trade-off is that **stale translation detection won't trigger**. When the source text changes, the key changes too — the old key is orphaned (and cleaned up by the next `write-locales` run) and a brand-new entry appears with no translation. Since the new entry's `original` and `_base_original` are always identical, the connector never sees a mismatch to flag as stale.
-
-However, this gives you a different kind of protection: changed content always shows up as untranslated, forcing a fresh translation. Nothing is silently outdated — it's just a clean-slate approach rather than a diff-based one.
-
-You can safely leave stale detection enabled while using content-derived keys. Nothing breaks — `_base_original` is still written, it just never diverges from `original` for any living key. No false positives, no errors, no wasted work.
-
-#### UUIDs as keys
-
-UUIDs provide maximum key stability — content changes, reordering, and insertions never affect the key. Stale detection works perfectly and there's zero collision risk, which neatly solves the [array/index problem](#key-uniqueness-and-stability).
-
-The critical requirement is that **UUIDs must come from stored data, not build-time generation**. If you generate a UUID in your template (e.g. `crypto.randomUUID()`), every build produces new UUIDs and all translations are orphaned.
-
-CloudCannon's [`instance_value`](https://cloudcannon.com/documentation/developer-reference/configuration-file/types/_inputs/*/instance_value/) feature is designed for exactly this. Configure a hidden text input with `instance_value: UUID` on your structure, and CloudCannon auto-populates a UUIDv4 when an array item is created. The UUID persists in the content file across rebuilds:
+Add a hidden input with [`instance_value: UUID`](https://cloudcannon.com/documentation/developer-reference/configuration-file/types/_inputs/*/instance_value/) to the item's structure, and CloudCannon fills it in when an editor adds an item:
 
 ```yaml
 # cloudcannon.config.yml
@@ -73,7 +45,7 @@ _inputs:
     instance_value: UUID
 ```
 
-The best pattern is to use the UUID as a **namespace segment** (via `data-rosey-ns`) while keeping the leaf key descriptive. This way the key is stable AND the leaf tells you what the field is:
+Use the UUID as a namespace, with a descriptive key on each element:
 
 ```astro
 <div data-rosey-ns="features">
@@ -87,34 +59,15 @@ The best pattern is to use the UUID as a **namespace segment** (via `data-rosey-
 <!-- key: features:6ec0bd7f-11c0-43da-...:title -->
 ```
 
-The trade-off is readability — locale files contain opaque UUIDs, so debugging requires cross-referencing with the source content. Using UUID-as-namespace with descriptive leaf keys mitigates this (you can see the field name, just not which array item).
+Store the UUID in your content. One generated in the template changes on every build, which loses the translations.
 
-If an item is deleted and re-added in CloudCannon, it gets a new UUID and the old translation is orphaned — a fresh translation is needed for the new item.
-
-UUIDs shine for dynamic, CMS-managed arrays. For hand-authored templates without CMS-managed data, static descriptive keys are simpler and equally stable.
-
-For a working example of UUIDs on content blocks alongside content-as-key on nav/footer links, see the [Rosey Astro Starter](https://github.com/CloudCannon/rosey-astro-starter).
-
-#### Summary
-
-| Strategy | Stale detection | Readability | Best for |
-| --- | --- | --- | --- |
-| Static descriptive | Full | High | Most sites, hand-authored templates |
-| Content as key | None (forces re-translation instead) | High | Simple sites, short stable text |
-| UUID (via `instance_value`) | Full | Low (mitigated with descriptive leaves) | CMS-managed arrays and structures |
-
-All three are valid — the connector and Rosey use whatever keys the HTML provides. Choose based on your content management workflow.
+For a working example, see the [Rosey Astro Starter](https://github.com/CloudCannon/rosey-astro-starter).
 
 ### Key uniqueness and stability
 
-Each Rosey key maps to exactly one entry in the locale file. The connector relies on this 1:1 mapping for two things:
+Elements with the same key share one translation, so only reuse a key for the same text. Keep keys the same between builds: if a key changes, its translation is left behind on the old one.
 
-- **[Stale detection](/docs/stale-translations/)** — compares `original` vs `_base_original` per key. If two elements share a key, a source-text change on either one flags both as stale.
-- **Translation continuity** — when a key has no entry yet, editing the element creates a new entry at that key (see [Elements with no locale entry yet](#elements-with-no-locale-entry-yet)). If keys shift between builds, existing translations get stranded on the old keys and fresh, empty entries appear under the new ones.
-
-Both behaviours break when keys collide or shift unexpectedly.
-
-**The array/index problem.** A common pitfall is using positional indexes as namespace segments for repeating structures (e.g. a list of feature cards):
+Don't use array positions in keys:
 
 ```html
 <!-- Fragile: index-based keys shift when items are inserted or reordered -->
@@ -125,16 +78,10 @@ Both behaviours break when keys collide or shift unexpectedly.
 <!-- keys: features:0:title, features:1:title -->
 ```
 
-If a new card is inserted between the two, every key after the insertion point shifts by one. The locale file still has entries for the old indexes, so:
-
-- Elements after the insertion map to the wrong locale entry — showing the wrong translation and potentially false stale flags
-- The newly inserted element has no matching locale entry, so editing it creates a fresh entry under the shifted key instead of reusing an existing translation
-- The last element in the original list loses its match and is treated as a new, untranslated entry
-
-**Recommended: use stable identifiers.** Instead of indexes, derive namespace segments from something that won't change when items are reordered — a slug, a short descriptive name, or a UUID from your CMS data:
+Inserting a card shifts every key after it, so those cards show the wrong translation and may be flagged as stale. Use a name, slug or UUID stored with the item instead:
 
 ```html
-<!-- Stable: content-derived keys survive insertions and reordering -->
+<!-- Stable: keys survive insertions and reordering -->
 <div data-rosey-ns="features">
   <div data-rosey-ns="fast"><h3 data-rosey="title">Fast</h3></div>
   <div data-rosey-ns="secure"><h3 data-rosey="title">Secure</h3></div>
@@ -142,23 +89,15 @@ If a new card is inserted between the two, every key after the insertion point s
 <!-- keys: features:fast:title, features:secure:title -->
 ```
 
-Now inserting a card between them doesn't affect existing keys — the new card simply gets a new key, and existing translations stay matched to the correct elements.
-
-> **Note:** Key design is ultimately a decision for the site author. The connector and Rosey use whatever keys the HTML provides — they don't enforce a naming strategy. Choose an approach that keeps keys unique and stable across content changes.
-
 ### Elements with no locale entry yet
 
-When switching to a locale in the Visual Editor, a `[data-rosey]` element whose resolved key has no matching entry in the locale file is still fully editable. It displays the source text as a fallback, and the **first edit creates a new entry** in the locale file for that key. The connector writes `{ original, value, _base_original }`, where `original` and `_base_original` are seeded from the source text on the page and `value` is what you type. No build is required first.
-
-This means you can translate newly added content directly in the Visual Editor before `write-locales` has run for it. [Stale detection](/docs/stale-translations/) also works immediately: because `_base_original` is seeded from the current source text, the entry flips to stale the moment the source text later changes (the next `write-locales` run updates `_base_original`, creating the mismatch with `original`).
-
-The entry the connector writes is the same shape `write-locales` produces, so a later build reconciles cleanly — existing keys keep their `original` and `value`, and only get `_base_original` refreshed.
-
-**A note on key stability.** Because a missing key is now created silently on edit rather than flagged, an unstable key (see [Key uniqueness and stability](#key-uniqueness-and-stability)) no longer surfaces as an obvious "this element is disabled" signal — a shifted key just produces a new entry. Keep keys stable so edits land on the intended entry rather than scattering translations across orphaned keys.
+You can translate new content in the Visual Editor before the next build. An element whose key isn't in the locale file yet shows the source text, and your first edit adds an entry for it. [Stale detection](/docs/stale-translations/) then works as usual. A key that has changed also gets a new entry this way, with no warning, so keep your keys [stable](#key-uniqueness-and-stability).
 
 ### Array items inside a component: keep `data-rosey-ns` live
 
-When `data-rosey-ns` is derived from a per-item id (e.g. a `_uuid` from `instance_value`) and the array is rendered **inside a component** (a widget that holds its own list), the Visual Editor may add or reorder items by cloning a sibling's DOM without re-rendering — so a new item gets a *stale, duplicated* `data-rosey-ns` until you reload, which collides keys and breaks new-content translation. If you see this, give each array item its **own registered component** and put `data-component` on the `array-item` element, with `data-rosey-ns` on the item component's own root, so CloudCannon renders the item directly. See [Astro patterns: Array items inside a component](https://github.com/CloudCannon/agent-skills/blob/main/skills/make-site-multilingual/astro/overview.md) for a worked example. (SSG-specific: the same principle applies wherever an editable array lives inside a re-rendering component.)
+When an array is inside a component, the Visual Editor may add an item by copying an existing one without re-rendering it. Until you reload, the new item has the same `data-rosey-ns` as the one it was copied from, so the two share translations.
+
+To fix this, make each item its own registered component. Put `data-component` on the `array-item` element, and `data-rosey-ns` on the root of the item's component.
 
 ### Works with CloudCannon editable regions
 
@@ -193,19 +132,9 @@ For a rich text region — `data-editable="source"`, or a `text` region with `da
 </div>
 ```
 
-CloudCannon parses a rich text region's contents into its editor schema and re-serializes them on save. The schema carries block structure and inline marks (`<strong>`, `<a>`) but not arbitrary attributes, so a `data-rosey` on a block inside the region can't be round-tripped — CloudCannon reports the element as uneditable rather than dropping the key. The region *element* is a different matter: it's the boundary rather than the content, so its own attributes are left alone. That's why a tag on the region element works even when the region is a semantic element carrying both attributes:
+CloudCannon can't keep a `data-rosey` on a block inside the region when it saves, so it reports the element as uneditable. Attributes on the region itself are left alone. Use one key per region: the translation is all the HTML inside it, and editors get a rich text editor for it in the locale view.
 
-```html
-<h1 data-editable="source" data-path="src/pages/about.astro" data-key="heading" data-rosey="about:heading">
-  About Us
-</h1>
-```
-
-Key stability points the same way. The DOM inside a region is editor-owned — someone splitting a paragraph, adding a list, or reordering blocks changes which elements exist — so a key attached to one of those blocks isn't stable (see [Key uniqueness and stability](#key-uniqueness-and-stability)). `data-key` *is* stable, which makes the region the natural unit of translation: **one editable region, one Rosey key.**
-
-Tagging the region means the translation value is the region's full inner HTML, block tags included. That's fine on both ends — Rosey replaces `innerHTML`, and the connector gives the locale editor an `html` input with the content toolbar, so a translator edits the block in a rich text editor that matches the original.
-
-> **A snippet is not the fix.** A `_snippets` entry can technically teach CloudCannon to round-trip `<p data-rosey="…">`, but it makes the Rosey key an editor-facing form field (duplicate the card and you silently collide keys) and replaces inline WYSIWYG prose with a snippet card. Keep Rosey keys in templates and component markup, out of editor-owned content.
+Don't work around this with a `_snippets` entry. It turns the key into a field that editors can change, and duplicating the content duplicates the key.
 
 ## Key namespacing
 
@@ -303,6 +232,12 @@ If the same text appears on multiple pages (e.g. navigation, footer), use consis
 ```
 
 Since the header lives outside the [snapshot boundary](/docs/configuration/#snapshot-boundary), it won't be affected by locale switching in the Visual Editor. Rosey still translates it at build time.
+
+## Text rendered by JavaScript
+
+Rosey translates the built HTML. If a framework such as React then renders the same text in the browser, it replaces the translation with the original.
+
+Keep translatable text in static HTML, outside hydrated components. If it has to be inside one, have the component read the locale file and work out the locale from the page URL, as in [this React and Astro example](https://github.com/tomrcc/rosey-and-react-demo).
 
 ## Automatic tagging
 

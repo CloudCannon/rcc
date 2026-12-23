@@ -141,9 +141,7 @@ Adjust `dist` and `--default-language en` if your SSG outputs to a different dir
 
 **Check the build command in your CloudCannon site settings is `npm run build`.** An SSG command on its own, such as `eleventy`, skips Rosey.
 
-`rosey:locales` and `rosey:client` are independent — if you generate locale files with your own script instead of `write-locales`, you still run `install-client` exactly as above. Both resolve the build directory the same way (`--build-dir`, else `ROSEY_SOURCE`, else `source:` in your Rosey config), so on a site whose Rosey config already sets `source: dist` you can drop the flag entirely.
-
-`rosey:client` is only needed if your layout imports the client by URL. On a bundled framework using the bare specifier, omit it — `init` detects those and leaves it out. It must run before `rosey:build`, so the client is inside the tree Rosey copies through.
+`rosey:client` is only needed if your layout imports the client by URL, and it must run before `rosey:build`. Keep it even if you replace `write-locales` with your own script.
 
 Steps that read the finished site, such as Pagefind, go after `npm run rosey` in `build`. Before it, they only see the default language.
 
@@ -151,53 +149,23 @@ Steps that read the finished site, such as Pagefind, go after `npm run rosey` in
 
 `@bookshop/generate` needs a file CloudCannon writes after the build command, so keep it in `.cloudcannon/postbuild`. Everything else goes in `build`.
 
+### Why `mv`?
+
+Rosey reads from one folder and writes to another, so the build is moved to `_untranslated_site` first. The `rm -rf` clears the copy from your last local build. Without it, `mv` would put the new build inside the old one.
+
 ### Why `--exclusions`?
 
 Rosey's default exclusion regex (`\.(html?|json)$`) prevents JSON files from being copied through the build as assets. The `--exclusions "\.(html?)$"` override lets JSON files pass through, so `_rcc/locales.json` (the RCC locale manifest) and `_cloudcannon/info.json` (Bookshop component data) end up in the final output without any manual `cp` steps.
 
 ## What happens at runtime
 
-When the page loads in CloudCannon's Visual Editor:
-
-1. The script waits for the `cloudcannon:load` event
-2. Acquires the CloudCannon JS API handle
-3. Fetches `/_rcc/locales.json` to discover available locales
-4. Finds the snapshot boundary (`[data-rcc]` element, or falls back to `<main>`)
-5. Tracks all `[data-rosey]` elements (excluding `[data-rcc-ignore]`)
-6. Pre-scans input configs from the original container
-7. Injects a draggable locale switcher FAB (floating action button) in the bottom-right corner
-8. Clicking the FAB opens a popover listing all available locales plus "Original"
-9. Selecting a locale:
-  - Clones the snapshot boundary and strips all CloudCannon editing infrastructure from the clone
-  - Swaps the original container out, the clean clone in
-  - Fetches locale data and creates inline ProseMirror editors on each translatable element
-  - Edits are pushed directly to the locale JSON file via CloudCannon's data API
-10. Selecting "Original" swaps the original container back in — CloudCannon's editing automatically reconnects
-
-The FAB can be dragged anywhere on the page; its position persists across reloads via `localStorage`.
+When a page loads in the Visual Editor, the connector reads `/_rcc/locales.json` and adds a locale switcher in the bottom-right corner, which you can drag anywhere. Choosing a locale replaces the [snapshot boundary](/docs/configuration/#snapshot-boundary) with a copy that has a text editor on each `data-rosey` element. Edits go to that locale's JSON file. Choosing Original brings back your page and CloudCannon's normal editing.
 
 ## Full Example: Astro Site
 
 ### `package.json`
 
-```json
-{
-  "scripts": {
-    "build": "astro build && npm run rosey",
-    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:build",
-    "rosey:generate": "rosey generate --source dist",
-    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
-    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
-  },
-  "dependencies": {
-    "astro": "^5.0.0",
-    "rosey": "^2.3.10",
-    "rosey-cloudcannon-connector": "2.1.0"
-  }
-}
-```
-
-No `install-client` here: this example takes the bundled path above, so Vite pulls the client in at build time. Any generator that doesn't bundle needs the `install-client` step — see [SSG Setup](/docs/ssg-setup/).
+Use the scripts from [Step 4](#step-4-add-rosey-to-your-build) with two changes: `build` is `astro build && npm run rosey`, and there's no `rosey:client`, in the `rosey` chain or as a script, because Astro bundles the client.
 
 ### `src/layouts/Layout.astro`
 

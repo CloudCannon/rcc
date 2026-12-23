@@ -200,32 +200,7 @@ It only warns when elements sharing a key have different translations, and uses 
 
 ## Build pipeline
 
-These `package.json` scripts run the commands in sequence, after your site build:
-
-```json
-{
-  "scripts": {
-    "build": "rm -rf dist && eleventy && npm run rosey",
-    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
-    "rosey:generate": "rosey generate --source dist",
-    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
-    "rosey:client": "rosey-cloudcannon-connector install-client --build-dir dist",
-    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
-  }
-}
-```
-
-Keep the `rm -rf dist` unless your SSG empties its output folder itself — see [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build).
-
-`rosey:client` is only needed when [nothing bundles your layout's scripts](/docs/ssg-setup/).
-
-### Why `mv`?
-
-Rosey reads from a source directory and writes to a dest directory. Since both are `dist`, we rename the original to `_untranslated_site` first so Rosey has a clean source to read from and a fresh dest to write to. The `rm -rf` clears the copy left by an earlier local run, because `mv` into an existing directory would nest the new build inside it.
-
-### Why `--exclusions`?
-
-Rosey's default exclusion regex (`\.(html?|json)$`) prevents JSON files from being copied through as assets. The override `\.(html?)$` lets JSON files like `_rcc/locales.json` and `_cloudcannon/info.json` flow through to the final output without manual `cp` steps.
+Add the Rosey scripts to `package.json`, as shown in [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build). `write-locales` runs after `rosey generate`, which writes the `base.json` it reads, and before `rosey build`.
 
 ## Manifest format
 
