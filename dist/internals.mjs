@@ -7513,7 +7513,7 @@ function addLocalesToYaml(raw, locales, localesDir) {
 }
 
 // src/cli/init/actions.ts
-function buildPostbuildBlock(answers) {
+function buildRoseyScripts(answers, packageManager) {
   const {
     buildDir,
     roseyDir,
@@ -7525,48 +7525,21 @@ function buildPostbuildBlock(answers) {
     defaultLanguage,
     bundledFramework
   } = answers;
-  const langFlag = `--default-language ${defaultLanguage}`;
-  const rootFlag = contentAtRoot ? "--default-language-at-root" : "";
+  const rootFlag = contentAtRoot ? " --default-language-at-root" : "";
   const isStandardLayout = path2.posix.join(roseyDir, "locales") === path2.posix.normalize(localesDir) && path2.posix.join(roseyDir, "base.json") === path2.posix.normalize(baseFile);
   const roseyDirFlag = isStandardLayout ? ` --rosey-dir ${roseyDir}` : "";
-  const lines = [];
+  const steps = {
+    "rosey:generate": `rosey generate --source ${buildDir}`
+  };
   if (useBuiltinWriteLocales) {
-    lines.push(`npx rosey generate --source ${buildDir}`);
-    lines.push(
-      `npx rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir} --locales ${locales.join(",")}`
-    );
-  } else {
-    lines.push(`npx rosey generate --source ${buildDir}`);
-    lines.push("");
-    lines.push("# TODO: Replace with your custom locale generation script.");
-    lines.push(
-      "# See https://rosey.cc/docs/write-locales/#using-your-own-script-instead-of-write-locales"
-    );
-    lines.push("# Your script should:");
-    lines.push(`#   1. Read ${baseFile} for translation keys`);
-    lines.push(
-      `#   2. Create/update locale files at ${path2.posix.join(localesDir, "{code}.json")}`
-    );
-    lines.push(
-      `#   3. Write a locale manifest object { "locales": [...] } to ${buildDir}/_rcc/locales.json`
-    );
-    lines.push(
-      `# npx rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir}`
-    );
+    steps["rosey:locales"] = `rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir} --locales ${locales.join(",")}`;
   }
   if (!bundledFramework) {
-    lines.push("");
-    lines.push(
-      `npx rosey-cloudcannon-connector install-client --build-dir ${buildDir}`
-    );
+    steps["rosey:client"] = `rosey-cloudcannon-connector install-client --build-dir ${buildDir}`;
   }
-  lines.push("");
-  lines.push("rm -rf ./_untranslated_site");
-  lines.push(`mv ./${buildDir} ./_untranslated_site`);
-  lines.push(
-    `npx rosey build --source _untranslated_site --dest ${buildDir} ${langFlag}${rootFlag ? ` ${rootFlag}` : ""} --exclusions "\\.(html?)$"`
-  );
-  return lines.join("\n");
+  steps["rosey:build"] = `rm -rf _untranslated_site && mv ${buildDir} _untranslated_site && rosey build --source _untranslated_site --dest ${buildDir} --default-language ${defaultLanguage}${rootFlag} --exclusions "\\.(html?)$"`;
+  const chain = Object.keys(steps).map((name) => `${packageManager} run ${name}`).join(" && ");
+  return { rosey: chain, ...steps };
 }
 
 // src/cli/init/detect.ts
@@ -7663,14 +7636,13 @@ function detectProject(cwd = process.cwd()) {
     } catch {
     }
   }
-  const postbuildPath = path3.join(cwd, ".cloudcannon", "postbuild");
-  const postbuildExists = fileExists(postbuildPath);
   let postbuildContent = null;
-  if (postbuildExists) {
-    try {
-      postbuildContent = fs2.readFileSync(postbuildPath, "utf-8");
-    } catch {
-    }
+  try {
+    postbuildContent = fs2.readFileSync(
+      path3.join(cwd, ".cloudcannon", "postbuild"),
+      "utf-8"
+    );
+  } catch {
   }
   const bookshopDetected = fileExists(path3.join(cwd, "bookshop.config.cjs")) || dirExists(path3.join(cwd, "_bookshop")) || dirExists(path3.join(cwd, "component-library", "bookshop"));
   return {
@@ -7682,7 +7654,6 @@ function detectProject(cwd = process.cwd()) {
     hasPackageJson,
     roseyInstalled,
     rccInstalled,
-    postbuildExists,
     postbuildContent,
     bookshopDetected,
     bundledFramework
@@ -17062,7 +17033,7 @@ async function mergeTranslations(options) {
 export {
   CLIENT_FILENAME,
   addLocalesToYaml,
-  buildPostbuildBlock,
+  buildRoseyScripts,
   collapseSerializerNoise,
   detectProject,
   installClient,

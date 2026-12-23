@@ -94,7 +94,7 @@ for (const page of pages) {
     if (!fs.existsSync(served)) {
       check(
         false,
-        `${page} imports ${url} but ${served} does not exist — did install-client run in .cloudcannon/postbuild?`,
+        `${page} imports ${url} but ${served} does not exist — did rosey:client run?`,
       );
       continue;
     }

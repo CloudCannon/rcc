@@ -15,7 +15,7 @@ const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf-8"));
 check(fs.existsSync("_site/_rcc/locales.json"), "manifest should be written under _site/ (rosey.yml source)");
 const manifest = readJson("_site/_rcc/locales.json");
 
-// rosey.yml lists only [fr]; ROSEY_LANGUAGES=[fr, ar] in postbuild must override
+// rosey.yml lists only [fr]; ROSEY_LANGUAGES=[fr, ar] in package.json must override
 // it. Both signals: the manifest lists ar, and ar.json (uncommitted) was created.
 check(
   Array.isArray(manifest.locales) &&

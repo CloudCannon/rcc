@@ -11,7 +11,7 @@ title: Stale states
                          so the build refreshes _base_original away from it → stale
     stale:untranslated — locale `value` equals `original` (the source text, which
                          is what write-locales seeds) → untranslated, not stale
-    stale:fresh        — no locale entry at all: the postbuild strips it back out
+    stale:fresh        — no locale entry at all: the build strips it back out
                          after write-locales seeds it → create-entry path
 -->
 <p data-rosey="uptodate">This translation is up to date.</p>

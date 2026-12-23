@@ -106,7 +106,7 @@ if (existsSync(taskFile)) {
 
 This covers new text, text whose source has changed, and text that stays the same in every language. The `reused` entries already have a value, so the script leaves them alone.
 
-Run it after `write-locales`, in a postbuild hook, a CI step or by hand. For machine translation APIs, TMS platforms and CI automation patterns, see [External Integrations](/docs/integrations/).
+Run it after `write-locales`, in your build script, a CI step or by hand. For machine translation APIs, TMS platforms and CI automation patterns, see [External Integrations](/docs/integrations/).
 
 ### 3. Manual LLM workflow
 

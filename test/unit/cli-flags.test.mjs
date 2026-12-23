@@ -77,18 +77,83 @@ test("--source and --dest are aliases of --rosey-dir and --build-dir", () => {
 	assert.ok(exists("dist/_rcc/client.mjs"));
 });
 
-test("init --no-write-locales leaves a placeholder for your own script", () => {
+test("init --no-write-locales leaves the locale step to your own script", () => {
 	const { run, read } = site();
-	run("init", "-y", "-l", "fr", "--no-write-locales");
-	assert.match(read(".cloudcannon/postbuild"), /# TODO/);
-	assert.doesNotMatch(read(".cloudcannon/postbuild"), /^npx .*write-locales/m);
+	const { stdout } = run("init", "-y", "-l", "fr", "--no-write-locales");
+	const { scripts } = JSON.parse(read("package.json"));
+	assert.ok(!("rosey:locales" in scripts));
+	assert.doesNotMatch(scripts.rosey, /rosey:locales/);
+	assert.match(stdout, /your own locale script/);
 });
 
 test("init accepts the collection flags, which do nothing", () => {
 	const { run, exists } = site();
 	const result = run("init", "-y", "-l", "fr", "--no-collection");
 	assert.equal(result.status, 0, result.stderr);
-	assert.ok(exists(".cloudcannon/postbuild"));
+	assert.ok(exists("cloudcannon.config.yml"));
+});
+
+const pkgJson = (scripts, indent = 2) =>
+	`${JSON.stringify(
+		{
+			scripts,
+			dependencies: { rosey: "*", "rosey-cloudcannon-connector": "*" },
+		},
+		null,
+		indent,
+	)}\n`;
+
+test("init chains Rosey onto the build script once", () => {
+	const { run, read, exists } = site({
+		"package.json": pkgJson({ build: "eleventy" }, "\t"),
+	});
+	run("init", "-y", "-l", "fr");
+	const first = read("package.json");
+	const { scripts } = JSON.parse(first);
+	assert.equal(scripts.build, "eleventy && npm run rosey");
+	assert.match(first, /^\t"scripts"/m);
+	assert.ok(first.endsWith("}\n"));
+	assert.ok(!exists(".cloudcannon"));
+
+	// A changed option is reported, and the script is left alone.
+	const { stdout } = run("init", "-y", "-l", "fr,de");
+	assert.equal(read("package.json"), first);
+	assert.match(stdout, /"rosey:locales": .*--locales fr,de/);
+});
+
+test("init uses the site's package manager in the chain", () => {
+	const { run, read } = site({
+		"package.json": pkgJson({ build: "eleventy" }),
+		"bun.lock": "",
+	});
+	run("init", "-y", "-l", "fr");
+	const { scripts } = JSON.parse(read("package.json"));
+	assert.equal(scripts.build, "eleventy && bun run rosey");
+	assert.match(scripts.rosey, /^bun run rosey:generate && /);
+});
+
+test("init says where to chain Rosey when there is no build script", () => {
+	const { run, read } = site({
+		"package.json": pkgJson({ generate: "nuxt generate" }),
+	});
+	const { stdout } = run("init", "-y", "-l", "fr");
+	const { scripts } = JSON.parse(read("package.json"));
+	assert.ok(scripts.rosey);
+	assert.ok(!("build" in scripts));
+	assert.match(stdout, /No `build` script found/);
+});
+
+test("init leaves package.json alone when a postbuild hook runs Rosey", () => {
+	const files = {
+		"package.json": pkgJson({ build: "eleventy" }),
+		".cloudcannon/postbuild": "npx rosey generate --source dist\n",
+	};
+	const { run, read } = site(files);
+	const { stdout } = run("init", "-y", "-l", "fr");
+	for (const [file, text] of Object.entries(files)) {
+		assert.equal(read(file), text);
+	}
+	assert.match(stdout, /postbuild already runs Rosey/);
 });
 
 for (const [name, file, text] of [

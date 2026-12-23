@@ -198,25 +198,26 @@ It also exits with an error, before changing any file, when a translation field'
 
 It only warns when elements sharing a key have different translations, and uses the last one.
 
-## Postbuild pipeline
+## Build pipeline
 
-The typical `.cloudcannon/postbuild` script runs these commands in sequence:
+These `package.json` scripts run the commands in sequence, after your site build:
 
-```bash
-#!/usr/bin/env bash
-
-# 1. Scan the built HTML for data-rosey elements, generate base.json
-npx rosey generate --source dist
-
-# 2. Sync locale files with base.json, write the _rcc manifest
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-
-# 3. Build the translated site (Rosey reads locale files and generates
-#    translated copies of every page)
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+{
+  "scripts": {
+    "build": "rm -rf dist && eleventy && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
+    "rosey:generate": "rosey generate --source dist",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
+    "rosey:client": "rosey-cloudcannon-connector install-client --build-dir dist",
+    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
+  }
+}
 ```
+
+Keep the `rm -rf dist` unless your SSG empties its output folder itself — see [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build).
+
+`rosey:client` is only needed when [nothing bundles your layout's scripts](/docs/ssg-setup/).
 
 ### Why `mv`?
 
@@ -244,7 +245,7 @@ The manifest at `{build-dir}/_rcc/locales.json` is a JSON object:
 
 `write-locales` is optional. Its job is to get data from Rosey's `base.json` into locale files that the connector can edit. You can replace it with your own script, use it alongside other tools (e.g. pulling translations from an external translation service), or run additional processing after it finishes.
 
-Since everything runs in a [CloudCannon build hook](https://cloudcannon.com/documentation/articles/extending-your-build-process-with-hooks/), your postbuild script can do whatever it needs: pull data from an API, merge external translations, then hand off to Rosey.
+Since everything runs from your `build` script, it can do whatever it needs: pull data from an API, merge external translations, then hand off to Rosey.
 
 If you roll your own workflow, here's what the connector expects:
 
@@ -255,7 +256,7 @@ If you roll your own workflow, here's what the connector expects:
 5. **Matching `data_config` entries** in `cloudcannon.config.yml` following the `locales_{code}` naming convention
 6. **Translation fields**, if your site uses [them](#text-with-its-own-translation-field). Copy the translations in `data-rosey-value` and `data-rosey-value-attrs` into the locale files, then remove those attributes from the built pages
 
-Note that only the locale files and the manifest are `write-locales`' job. Getting the browser client into your build output is a separate command, `install-client`, so replacing `write-locales` doesn't affect it — keep that line in your postbuild either way. It writes to the same `_rcc` directory but neither command touches the other's output. See [SSG Setup](/docs/ssg-setup/).
+Note that only the locale files and the manifest are `write-locales`' job. Getting the browser client into your build output is a separate command, `install-client`, so replacing `write-locales` doesn't affect it — keep that step in your build either way. It writes to the same `_rcc` directory but neither command touches the other's output. See [SSG Setup](/docs/ssg-setup/).
 
 You could also run your own script after `write-locales`, such as one that calls a translation API. Use [`prepare-translations`](/docs/translation-commands/) to collect the entries that need translating: it leaves out text marked as kept the same, and text with its own translation field.
 

@@ -97,7 +97,7 @@ check("stale:fresh" in base.keys, "base.json should contain stale:fresh");
 for (const [locale, data] of [["fr", fr], ["ar", ar]]) {
   check(
     !("stale:fresh" in data),
-    `${locale} stale:fresh should be stripped by strip-fresh-key.mjs (postbuild)`,
+    `${locale} stale:fresh should be stripped by strip-fresh-key.mjs`,
   );
 }
 

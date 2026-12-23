@@ -4,10 +4,18 @@ All notable changes to the Rosey CloudCannon Connector are documented here.
 
 ## v2.1.0 (Unreleased)
 
-### Update your postbuild
+### Rosey runs in your build script
 
-`init` now writes `rm -rf ./_untranslated_site` before the `mv` in
-`.cloudcannon/postbuild`. Existing sites need to add it by hand:
+`init` now adds Rosey to the `build` script in `package.json`, instead of writing
+`.cloudcannon/postbuild`. Local builds are translated too, so they match what
+CloudCannon builds.
+
+Existing hooks keep working. To move, see
+[Moving from a postbuild hook](https://rosey.cc/docs/init/#moving-from-a-postbuild-hook).
+Remove the Rosey commands from the hook when you do, or the site is translated
+twice.
+
+If you keep the hook, add `rm -rf ./_untranslated_site` before the `mv`:
 
 ```bash
 rm -rf ./_untranslated_site

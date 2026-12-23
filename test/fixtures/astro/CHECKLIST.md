@@ -29,7 +29,7 @@ headlessly).
 - [ ] **First translation** (`stale:untranslated`): type over the source text →
       `fr.json` takes it as `value`; `original`/`_base_original` stay English. The
       entry already existed, so this is the ordinary `set("<key>.value")` write.
-- [ ] **Fresh translation** (`stale:fresh`): no locale entry at all — the postbuild
+- [ ] **Fresh translation** (`stale:fresh`): no locale entry at all — the build
       strips it (`strip-fresh-key.mjs`), so this is the only place the
       create-a-new-entry path is reachable. It shows its source text (not an empty
       box), is editable, and is **not** stale. Type a translation → verbose logs

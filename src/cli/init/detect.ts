@@ -12,7 +12,6 @@ export interface ProjectContext {
 	hasPackageJson: boolean;
 	roseyInstalled: boolean;
 	rccInstalled: boolean;
-	postbuildExists: boolean;
 	postbuildContent: string | null;
 	bookshopDetected: boolean;
 	/** Framework that bundles layout `<script>` tags, so a bare specifier resolves. */
@@ -117,15 +116,14 @@ export function detectProject(cwd: string = process.cwd()): ProjectContext {
 		}
 	}
 
-	const postbuildPath = path.join(cwd, ".cloudcannon", "postbuild");
-	const postbuildExists = fileExists(postbuildPath);
 	let postbuildContent: string | null = null;
-	if (postbuildExists) {
-		try {
-			postbuildContent = fs.readFileSync(postbuildPath, "utf-8");
-		} catch {
-			// unreadable
-		}
+	try {
+		postbuildContent = fs.readFileSync(
+			path.join(cwd, ".cloudcannon", "postbuild"),
+			"utf-8",
+		);
+	} catch {
+		// no hook, or unreadable
 	}
 
 	const bookshopDetected =
@@ -142,7 +140,6 @@ export function detectProject(cwd: string = process.cwd()): ProjectContext {
 		hasPackageJson,
 		roseyInstalled,
 		rccInstalled,
-		postbuildExists,
 		postbuildContent,
 		bookshopDetected,
 		bundledFramework,

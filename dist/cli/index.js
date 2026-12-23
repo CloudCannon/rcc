@@ -7663,7 +7663,7 @@ Installing ${pkgs.join(", ")}...`);
 \u26A0  Install failed. Run manually: ${installCmd}`);
   }
 }
-function buildPostbuildBlock(answers) {
+function buildRoseyScripts(answers, packageManager) {
   const {
     buildDir,
     roseyDir,
@@ -7675,71 +7675,108 @@ function buildPostbuildBlock(answers) {
     defaultLanguage,
     bundledFramework
   } = answers;
-  const langFlag = `--default-language ${defaultLanguage}`;
-  const rootFlag = contentAtRoot ? "--default-language-at-root" : "";
+  const rootFlag = contentAtRoot ? " --default-language-at-root" : "";
   const isStandardLayout = import_node_path3.default.posix.join(roseyDir, "locales") === import_node_path3.default.posix.normalize(localesDir) && import_node_path3.default.posix.join(roseyDir, "base.json") === import_node_path3.default.posix.normalize(baseFile);
   const roseyDirFlag = isStandardLayout ? ` --rosey-dir ${roseyDir}` : "";
-  const lines = [];
+  const steps = {
+    "rosey:generate": `rosey generate --source ${buildDir}`
+  };
   if (useBuiltinWriteLocales) {
-    lines.push(`npx rosey generate --source ${buildDir}`);
-    lines.push(
-      `npx rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir} --locales ${locales.join(",")}`
-    );
-  } else {
-    lines.push(`npx rosey generate --source ${buildDir}`);
-    lines.push("");
-    lines.push("# TODO: Replace with your custom locale generation script.");
-    lines.push(
-      "# See https://rosey.cc/docs/write-locales/#using-your-own-script-instead-of-write-locales"
-    );
-    lines.push("# Your script should:");
-    lines.push(`#   1. Read ${baseFile} for translation keys`);
-    lines.push(
-      `#   2. Create/update locale files at ${import_node_path3.default.posix.join(localesDir, "{code}.json")}`
-    );
-    lines.push(
-      `#   3. Write a locale manifest object { "locales": [...] } to ${buildDir}/_rcc/locales.json`
-    );
-    lines.push(
-      `# npx rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir}`
-    );
+    steps["rosey:locales"] = `rosey-cloudcannon-connector write-locales${roseyDirFlag} --build-dir ${buildDir} --locales ${locales.join(",")}`;
   }
   if (!bundledFramework) {
-    lines.push("");
-    lines.push(
-      `npx rosey-cloudcannon-connector install-client --build-dir ${buildDir}`
+    steps["rosey:client"] = `rosey-cloudcannon-connector install-client --build-dir ${buildDir}`;
+  }
+  steps["rosey:build"] = `rm -rf _untranslated_site && mv ${buildDir} _untranslated_site && rosey build --source _untranslated_site --dest ${buildDir} --default-language ${defaultLanguage}${rootFlag} --exclusions "\\.(html?)$"`;
+  const chain = Object.keys(steps).map((name) => `${packageManager} run ${name}`).join(" && ");
+  return { rosey: chain, ...steps };
+}
+function hookRunsRosey(ctx) {
+  return !!ctx.postbuildContent && /\brosey\b/.test(ctx.postbuildContent);
+}
+function printScripts(scripts) {
+  console.log(
+    Object.entries(scripts).map(([k, v]) => `     ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")
+  );
+}
+function previewScripts(ctx, answers) {
+  printScripts(buildRoseyScripts(answers, ctx.packageManager));
+}
+function writeBuildScripts(ctx, answers) {
+  const scripts = buildRoseyScripts(answers, ctx.packageManager);
+  const runRosey = `${ctx.packageManager} run rosey`;
+  if (hookRunsRosey(ctx)) {
+    console.log(
+      "\n\u26A0  .cloudcannon/postbuild already runs Rosey, so package.json is unchanged."
+    );
+    console.log(
+      "   To run it in local builds too, delete the Rosey commands from that file,"
+    );
+    console.log(
+      `   add these scripts, and put \`&& ${runRosey}\` on the end of \`build\`:
+`
+    );
+    printScripts(scripts);
+    return;
+  }
+  const pkgPath = import_node_path3.default.join(process.cwd(), "package.json");
+  let raw;
+  let pkg;
+  try {
+    raw = import_node_fs3.default.readFileSync(pkgPath, "utf-8");
+    pkg = JSON.parse(raw);
+  } catch {
+    console.log(
+      `
+\u26A0  Cannot read package.json. Add these scripts, and run \`${runRosey}\` after your site build:
+`
+    );
+    printScripts(scripts);
+    return;
+  }
+  const current = pkg.scripts ?? {};
+  const different = {};
+  for (const [name, command] of Object.entries(scripts)) {
+    if (!(name in current)) current[name] = command;
+    else if (current[name] !== command) different[name] = command;
+  }
+  const chained = /\brun rosey(?![\w:-])/.test(current.build ?? "");
+  if (current.build && !chained) current.build += ` && ${runRosey}`;
+  pkg.scripts = current;
+  const indent = raw.match(/^[ \t]+(?=")/m)?.[0] ?? "  ";
+  const updated = JSON.stringify(pkg, null, indent) + (raw.endsWith("\n") ? "\n" : "");
+  if (JSON.stringify(pkg) !== JSON.stringify(JSON.parse(raw))) {
+    import_node_fs3.default.writeFileSync(pkgPath, updated);
+    console.log("\u2713  Added the Rosey scripts to package.json");
+  } else {
+    console.log("\u2713  package.json already has the Rosey scripts.");
+  }
+  if (!current.build) {
+    console.log(
+      `
+\u26A0  No \`build\` script found. Put \`&& ${runRosey}\` on the end of the script that builds your site.`
     );
   }
-  lines.push("");
-  lines.push("rm -rf ./_untranslated_site");
-  lines.push(`mv ./${buildDir} ./_untranslated_site`);
-  lines.push(
-    `npx rosey build --source _untranslated_site --dest ${buildDir} ${langFlag}${rootFlag ? ` ${rootFlag}` : ""} --exclusions "\\.(html?)$"`
-  );
-  return lines.join("\n");
-}
-function writePostbuild(ctx, answers) {
-  const dir = import_node_path3.default.join(process.cwd(), ".cloudcannon");
-  const filePath = import_node_path3.default.join(dir, "postbuild");
-  const block = buildPostbuildBlock(answers);
-  if (ctx.postbuildExists && ctx.postbuildContent != null) {
-    const appended = `${ctx.postbuildContent.trimEnd()}
-
-# Rosey
-${block}
-`;
-    import_node_fs3.default.mkdirSync(dir, { recursive: true });
-    import_node_fs3.default.writeFileSync(filePath, appended);
-    console.log("\u2713  Appended Rosey commands to .cloudcannon/postbuild");
-  } else {
-    const content = `#!/usr/bin/env bash
-
-# Rosey
-${block}
-`;
-    import_node_fs3.default.mkdirSync(dir, { recursive: true });
-    import_node_fs3.default.writeFileSync(filePath, content, { mode: 493 });
-    console.log("\u2713  Created .cloudcannon/postbuild");
+  if (Object.keys(different).length > 0) {
+    console.log(
+      "\n\u26A0  These scripts already exist, so they are unchanged. For the options you chose they would be:\n"
+    );
+    printScripts(different);
+  }
+  if (!answers.useBuiltinWriteLocales) {
+    console.log(
+      "\n\u26A0  Add your own locale script to `rosey`, after `rosey:generate`. It should:"
+    );
+    console.log(`   1. Read ${answers.baseFile} for translation keys`);
+    console.log(
+      `   2. Create/update locale files at ${import_node_path3.default.posix.join(answers.localesDir, "{code}.json")}`
+    );
+    console.log(
+      `   3. Write a locale manifest object { "locales": [...] } to ${answers.buildDir}/_rcc/locales.json`
+    );
+    console.log(
+      "   See: https://rosey.cc/docs/write-locales/#using-your-own-script-instead-of-write-locales"
+    );
   }
 }
 function removeSourceFromJson(content, source) {
@@ -7884,12 +7921,28 @@ function updateCloudCannonConfig(ctx, answers) {
     );
   }
 }
-function printInstructions(answers) {
+function printInstructions(ctx, answers) {
   const { defaultLanguage, roseyDir } = answers;
   console.log("\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
   console.log("  Next steps");
   console.log("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n");
-  console.log("1. Sync paths");
+  console.log("1. Build command");
+  console.log(
+    "   In your CloudCannon site settings, check the build command is"
+  );
+  console.log(
+    `   the script that runs Rosey, usually \`${ctx.packageManager} run build\`. An SSG`
+  );
+  console.log("   command on its own, such as `astro build`, skips Rosey.\n");
+  if (!answers.bundledFramework) {
+    console.log(
+      `   Also check that \`build\` empties ${answers.buildDir} first (\`rm -rf ${answers.buildDir} && \u2026\`).`
+    );
+    console.log(
+      "   Otherwise Rosey keeps the translated pages from the last local build.\n"
+    );
+  }
+  console.log("2. Sync paths");
   console.log("   Set the CLOUDCANNON_SYNC_PATHS environment variable in your");
   console.log(
     "   CloudCannon site settings so that files generated during the"
@@ -7899,15 +7952,15 @@ function printInstructions(answers) {
   );
   console.log(`     CLOUDCANNON_SYNC_PATHS=/${roseyDir}/
 `);
-  console.log("2. HTML lang attribute");
+  console.log("3. HTML lang attribute");
   console.log(
     `   Ensure your root <html> tag has lang="${defaultLanguage}" set.`
   );
   console.log("   This tells Rosey the source language of your content.\n");
-  console.log("3. Tag translatable content");
+  console.log("4. Tag translatable content");
   console.log("   Add data-rosey attributes to translatable elements in");
   console.log("   your templates. See: https://rosey.app/docs/\n");
-  console.log("4. Import the RCC");
+  console.log("5. Import the RCC");
   console.log("   Add this to your root layout to enable visual");
   console.log("   locale editing in CloudCannon:\n");
   console.log("     <script>");
@@ -7919,14 +7972,14 @@ function printInstructions(answers) {
     console.log(
       `   ${answers.bundledFramework} bundles this, so the bare specifier`
     );
-    console.log("   resolves and no postbuild step is needed for it.");
+    console.log("   resolves and no build step is needed for it.");
   } else {
     console.log('         import("/_rcc/client.mjs").catch(console.error);');
     console.log("       }");
     console.log("     </script>\n");
     console.log("   A URL, not a bare specifier: nothing bundles your layout,");
     console.log("   so the browser can't resolve a package name. The");
-    console.log("   postbuild's install-client step puts the file there.");
+    console.log("   `rosey:client` script puts the file there.");
   }
   console.log("   See: https://rosey.cc/docs/ssg-setup/\n");
 }
@@ -8025,14 +8078,13 @@ function detectProject(cwd = process.cwd()) {
     } catch {
     }
   }
-  const postbuildPath = import_node_path4.default.join(cwd, ".cloudcannon", "postbuild");
-  const postbuildExists = fileExists(postbuildPath);
   let postbuildContent = null;
-  if (postbuildExists) {
-    try {
-      postbuildContent = import_node_fs4.default.readFileSync(postbuildPath, "utf-8");
-    } catch {
-    }
+  try {
+    postbuildContent = import_node_fs4.default.readFileSync(
+      import_node_path4.default.join(cwd, ".cloudcannon", "postbuild"),
+      "utf-8"
+    );
+  } catch {
   }
   const bookshopDetected = fileExists(import_node_path4.default.join(cwd, "bookshop.config.cjs")) || dirExists(import_node_path4.default.join(cwd, "_bookshop")) || dirExists(import_node_path4.default.join(cwd, "component-library", "bookshop"));
   return {
@@ -8044,7 +8096,6 @@ function detectProject(cwd = process.cwd()) {
     hasPackageJson,
     roseyInstalled,
     rccInstalled,
-    postbuildExists,
     postbuildContent,
     bookshopDetected,
     bundledFramework
@@ -8203,10 +8254,10 @@ async function run(argv) {
     console.log(`  Content at root: ${answers2.contentAtRoot}`);
     console.log("");
     installDependencies(ctx);
-    writePostbuild(ctx, answers2);
+    writeBuildScripts(ctx, answers2);
     removeSourceKey(ctx);
     updateCloudCannonConfig(ctx, answers2);
-    printInstructions(answers2);
+    printInstructions(ctx, answers2);
     return;
   }
   const localesRaw = await askText(
@@ -8257,17 +8308,16 @@ async function run(argv) {
     ccSource: ctx.ccSource,
     bundledFramework: ctx.bundledFramework
   };
-  let writePostbuildFile = true;
-  if (ctx.postbuildExists) {
-    console.log("\n  Existing .cloudcannon/postbuild found.");
-    console.log("  The following Rosey commands will be appended:\n");
-    const preview = `# Rosey
-${buildPostbuildBlock(answers)}`;
-    for (const line of preview.split("\n")) {
-      console.log(`    ${line}`);
-    }
+  let writeScripts = true;
+  if (ctx.hasPackageJson && !hookRunsRosey(ctx)) {
+    console.log("\n  These scripts will be added to package.json, and");
+    console.log(
+      `  \`${ctx.packageManager} run rosey\` to the end of \`build\`:
+`
+    );
+    previewScripts(ctx, answers);
     console.log("");
-    writePostbuildFile = await askConfirm("Append these commands?", true);
+    writeScripts = await askConfirm("Add these scripts?", true);
   }
   let shouldRemoveSource = false;
   if (hasRealSource(ctx)) {
@@ -8279,10 +8329,10 @@ ${buildPostbuildBlock(answers)}`;
   closePrompts();
   console.log("");
   installDependencies(ctx);
-  if (writePostbuildFile) {
-    writePostbuild(ctx, answers);
+  if (writeScripts) {
+    writeBuildScripts(ctx, answers);
   } else {
-    console.log("  Skipped .cloudcannon/postbuild (user declined).");
+    console.log("  Skipped package.json scripts (user declined).");
   }
   if (shouldRemoveSource) {
     removeSourceKey(ctx);
@@ -8292,7 +8342,7 @@ ${buildPostbuildBlock(answers)}`;
     );
   }
   updateCloudCannonConfig(ctx, answers);
-  printInstructions(answers);
+  printInstructions(ctx, answers);
 }
 
 // src/cli/install-client.ts

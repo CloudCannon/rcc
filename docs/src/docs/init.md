@@ -13,7 +13,7 @@ SEO_options:
   description:
 draft: false
 ---
-The setup wizard. It inspects your project, installs `rosey` and `rosey-cloudcannon-connector`, writes the postbuild script, and adds the required entries to your CloudCannon config.
+The setup wizard. It inspects your project, installs `rosey` and `rosey-cloudcannon-connector`, adds the Rosey steps to your `build` script, and adds the required entries to your CloudCannon config.
 
 ```bash
 npx rosey-cloudcannon-connector init [options]
@@ -88,7 +88,7 @@ Before asking anything, `init` reports what it found:
 - **Bookshop** — a `bookshop.config.cjs`, `_bookshop/`, or `component-library/bookshop/`
 - **Bundled framework** — `astro`, `next`, `nuxt`, `@sveltejs/kit` or `gatsby` in your dependencies
 
-That last one changes the output: on a bundled framework the client resolves as a bare specifier, so `init` leaves `install-client` out of the postbuild and tells you to import the package name. Everywhere else it includes the step and tells you to import `/_rcc/client.mjs`. Detection deliberately matches only these frameworks, not bundlers like Vite or esbuild on their own — an Eleventy site can bundle a separate asset entry while its templates stay unbundled, and reading that as "bundled" would silently drop the `install-client` step from a site that needs it. See [SSG Setup](/docs/ssg-setup/).
+That last one changes the output: on a bundled framework the client resolves as a bare specifier, so `init` leaves `install-client` out of the scripts and tells you to import the package name. Everywhere else it includes the step and tells you to import `/_rcc/client.mjs`. Detection deliberately matches only these frameworks, not bundlers like Vite or esbuild on their own — an Eleventy site can bundle a separate asset entry while its templates stay unbundled, and reading that as "bundled" would silently drop the `install-client` step from a site that needs it. See [SSG Setup](/docs/ssg-setup/).
 
 ## What it changes
 
@@ -96,31 +96,38 @@ That last one changes the output: on a bundled framework the client resolves as 
 
 Installs whichever of `rosey` and `rosey-cloudcannon-connector` are missing, using the detected package manager. With no `package.json` it skips this and prints the command to run yourself.
 
-### 2. Writes `.cloudcannon/postbuild`
+### 2. Adds Rosey to your build script
 
-If no postbuild exists, `init` creates one with a shebang, executable. If one already exists, the Rosey commands are **appended** under a `# Rosey` comment — nothing already in the file is touched. In interactive mode you see the exact block first and confirm before it's written.
+`init` adds a set of `rosey` scripts to `package.json` and puts `&& npm run rosey` on the end of `build`, using your package manager. In interactive mode you see the scripts first and confirm before they're written.
 
-Steps that read the finished site, such as Pagefind, have to run after `rosey build` or they only see the default language. `init` appends its commands to the end, so move those steps below them.
+A default run on an Eleventy site produces:
 
-A default run produces:
-
-```bash
-#!/usr/bin/env bash
-
-# Rosey
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist --locales fr,de
-
-npx rosey-cloudcannon-connector install-client --build-dir dist
-
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+{
+  "scripts": {
+    "build": "eleventy && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
+    "rosey:generate": "rosey generate --source dist",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist --locales fr,de",
+    "rosey:client": "rosey-cloudcannon-connector install-client --build-dir dist",
+    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
+  }
+}
 ```
 
-`--no-content-at-root` drops the `--default-language-at-root` flag from the last line. A detected bundled framework drops the `install-client` line.
+`--no-content-at-root` drops the `--default-language-at-root` flag from `rosey:build`. A detected bundled framework drops the `rosey:client` script.
 
-To use your own script with `write-locales`, or instead of it, edit the build commands afterwards. See [External Integrations](/docs/integrations/) and [Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales).
+`init` doesn't guess in these cases. It prints what to do instead:
+
+- **No `build` script** (a Nuxt site that uses `generate`, say): the `rosey` scripts are added, and you chain `npm run rosey` onto the script that builds your site
+- **No `package.json`**: the scripts are printed for you to add
+- **`.cloudcannon/postbuild` already runs Rosey**: `package.json` is left alone, because running both would translate the site twice. See [Moving from a postbuild hook](#moving-from-a-postbuild-hook)
+
+If your SSG doesn't empty its output folder, as Eleventy and Hugo don't, add that to the start of `build` (`rm -rf dist && eleventy && npm run rosey`). Otherwise Rosey keeps the translated pages from your last local build.
+
+Steps that read the finished site, such as Pagefind, have to run after Rosey or they only see the default language. `init` adds Rosey to the end of `build`, so move those steps after it.
+
+To use your own script with `write-locales`, or instead of it, edit the scripts afterwards. See [External Integrations](/docs/integrations/) and [Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales).
 
 ### 3. Removes a `source` key from your CloudCannon config
 
@@ -150,13 +157,24 @@ Existing `locales_*` entries are left as they are, so you can re-run `init` to a
 
 The parts `init` can't do for you:
 
-1. Set `CLOUDCANNON_SYNC_PATHS=/rosey/` in your CloudCannon site settings, so `base.json` and the locale files generated during the build are synced back to your repo
-2. Make sure your root `<html>` tag carries the right `lang` attribute
-3. Tag translatable elements with `data-rosey` — see [Tagging Content](/docs/tagging-content/)
-4. Import the client in your layout, in the form matching your SSG — see [SSG Setup](/docs/ssg-setup/)
+1. Check the build command in your CloudCannon site settings is `npm run build`
+2. Set `CLOUDCANNON_SYNC_PATHS=/rosey/` in your CloudCannon site settings, so `base.json` and the locale files generated during the build are synced back to your repo
+3. Make sure your root `<html>` tag carries the right `lang` attribute
+4. Tag translatable elements with `data-rosey` — see [Tagging Content](/docs/tagging-content/)
+5. Import the client in your layout, in the form matching your SSG — see [SSG Setup](/docs/ssg-setup/)
 
 ## Re-running init
 
-`init` is safe to run again. Dependency installation skips what's present, config edits skip entries that already exist, and postbuild content is appended rather than overwritten.
+`init` is safe to run again. Dependency installation skips what's present, config edits skip entries that already exist, and Rosey is only added to `build` once.
 
-That last one is the exception worth watching: appending twice gives you two `# Rosey` blocks and a postbuild that runs the whole pipeline twice. When re-running to add a locale, either decline the postbuild step at the prompt or remove the earlier block afterwards.
+Existing `rosey` scripts are never overwritten. If your options change one, such as a new code in `--locales`, `init` prints the new version for you to paste.
+
+## Moving from a postbuild hook
+
+A `.cloudcannon/postbuild` file that runs Rosey still works, but only CloudCannon runs it, so local builds aren't translated. To move:
+
+1. Delete the Rosey commands from `.cloudcannon/postbuild`, and the file itself if nothing is left
+2. Run `init` again, or add [the scripts](#2-adds-rosey-to-your-build-script) by hand
+3. Check the build command in your CloudCannon site settings is `npm run build`
+
+Leave `npx @bookshop/generate` in the hook. It needs a file CloudCannon writes after the build command.

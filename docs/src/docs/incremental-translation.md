@@ -69,13 +69,13 @@ CloudCannon supports [staging workflows](https://cloudcannon.com/documentation/g
 
 1. **Create a staging branch** (e.g. `translate-fr`) from your production branch
 2. **Set up a branch site** in CloudCannon pointing at the staging branch
-3. Editors translate on the staging site — the postbuild runs Rosey as usual, so the Visual Editor locale switcher works and editors can preview translations in context
+3. Editors translate on the staging site — the build runs Rosey as usual, so the Visual Editor locale switcher works and editors can preview translations in context
 4. When a batch of translations is complete, **merge to production** — CloudCannon supports direct merge or pull-request-based merge with optional review/approval
 5. The production build runs, Rosey generates the translated pages, and the fully-translated content goes live
 
 This keeps the live site clean while giving editors a full preview environment for translation work.
 
-> **Tip:** CloudCannon's staging workflow guide shows how to [gate the postbuild behind an environment variable](https://cloudcannon.com/documentation/guides/staging-workflow-guide) so expensive steps only run on production. What the connector actually needs on the editing branch is the **locale files and the `/_rcc/locales.json` manifest** — i.e. the `write-locales` step and its `--build-dir` output. The final `rosey build` step (which generates the translated per-locale pages) is *not* required for the Visual Editor switcher, so it's safe to gate that heavier step behind an env var and keep only `rosey generate` + `write-locales` running on the staging branch.
+> **Tip:** The translated pages aren't needed on the editing branch. The connector only needs the **locale files and the `/_rcc/locales.json` manifest**, which `write-locales` writes. To save build time there, run `rosey:build` only when an environment variable is set, as in [Gating translation](/docs/integrations/#gating-translation-with-environment-variables), and set that variable on the production site.
 
 ### Connector behaviour
 

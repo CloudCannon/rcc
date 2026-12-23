@@ -31,8 +31,8 @@ coverage.
 ## Integration — `npm run test:integration`
 
 `test/run-integration.sh` per fixture: `npm i` (installs the local `file:` build)
-→ `npm run build` (SSG build → `.cloudcannon/postbuild`, i.e. `rosey generate` →
-`write-locales` → `install-client`, plus `@bookshop/generate` on eleventy) →
+→ `npm run build` (SSG build → `rosey generate` → `write-locales`, plus
+`install-client` and `@bookshop/generate` on eleventy) →
 `npm run verify`:
 
 - `verify-bundle.mjs` — three things. The installed bundle is byte-identical to the
@@ -51,7 +51,7 @@ coverage.
 - `verify-locales.mjs` — locale JSON from a real `base.json`: three fields, the
   stale entry's `_base_original` refreshed to the live source, unused pruned,
   untranslated preserved, `<br>` normalized, manifest, and `stale:fresh` absent
-  from every locale file (the missing-entry scenario the postbuild re-opens).
+  from every locale file (the missing-entry scenario `strip-fresh-key.mjs` re-opens).
 
 Fixtures (pages = markdown piped through a layout → a real CC collection):
 
@@ -64,9 +64,10 @@ Fixtures (pages = markdown piped through a layout → a real CC collection):
   (CloudCannon editable regions bound to frontmatter, no Bookshop).
 
 `npx @bookshop/generate` augments `_cloudcannon/info.json`, which CloudCannon
-writes into the output before running the postbuild. Locally nothing writes it, so
-`stub-cc-info.mjs` does — it runs between the Eleventy build and the postbuild in
-the fixture's `build` script, standing in for CloudCannon. That keeps
+writes into the output after the build command, before running the postbuild. That
+makes it the one step that has to be a hook. Locally nothing writes the file, so
+`stub-cc-info.mjs` does — it runs just before the postbuild in the fixture's
+`build` script, standing in for CloudCannon. That keeps
 `.cloudcannon/postbuild` byte-for-byte what a real site would have, and means
 generate runs for real locally and in CI, with failures fatal.
 

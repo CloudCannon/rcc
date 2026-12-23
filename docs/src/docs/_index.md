@@ -18,7 +18,7 @@ This guide walks you through going from zero to a working translation editing se
 1. Mark up your HTML with `data-rosey` attributes
 2. Import the client-side script in your layout
 3. Configure `cloudcannon.config.yml` with `data_config` entries for each locale
-4. Set up a postbuild script to run `write-locales`, `install-client` and `rosey build`
+4. Add `write-locales`, `install-client` and `rosey build` to your build script
 
 ## Quick Start (non-interactive)
 
@@ -66,7 +66,7 @@ See [Tagging Content](/docs/tagging-content/) for full details on namespacing an
 
 Import the client in your site's layout file. It self-initializes when the CloudCannon Visual Editor fires the `cloudcannon:load` event — it does nothing outside the editor, so there's no performance cost in production.
 
-The `install-client` command in your postbuild (Step 4) copies the client into your build output at `_rcc/client.mjs`, so you import it by URL. This works on every static site generator:
+The `install-client` command in your build script (Step 4) copies the client into your build output at `_rcc/client.mjs`, so you import it by URL. This works on every static site generator:
 
 ```html
 <script>
@@ -111,35 +111,45 @@ data_config:
 
 This tells CloudCannon to expose these JSON files through its data API. The connector uses `api.dataset("locales_fr")` to access them, so the naming convention is important.
 
-## Step 4: Set up the postbuild script
+## Step 4: Add Rosey to your build
 
-Create `.cloudcannon/postbuild` in your repo root. This runs after every CloudCannon build and handles four things: generating `base.json`, creating/updating locale files, installing the browser client, and building the translated site.
+Add these scripts to `package.json`, keeping your own site build command in place of `eleventy`. `npm run build` then builds the site and translates it, with the same result on your machine and on CloudCannon.
 
-```bash
-#!/usr/bin/env bash
-
-# 1. Generate Rosey's base.json from the built HTML
-npx rosey generate --source dist
-
-# 2. Create/update locale JSON files + write the locale manifest
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-
-# 3. Copy the browser client to dist/_rcc/client.mjs (what Step 2 imports)
-npx rosey-cloudcannon-connector install-client --build-dir dist
-
-# 4. Build the translated site with Rosey
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+{
+  "scripts": {
+    "build": "rm -rf dist && eleventy && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
+    "rosey:generate": "rosey generate --source dist",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
+    "rosey:client": "rosey-cloudcannon-connector install-client --build-dir dist",
+    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
+  }
+}
 ```
 
-Adjust `dist` and `--default-language en` if your SSG outputs to a different directory or uses a different source language.
+| Script | What it does |
+| --- | --- |
+| `rosey:generate` | Generates Rosey's `base.json` from the built HTML |
+| `rosey:locales` | Creates and updates the locale files, and writes the locale manifest |
+| `rosey:client` | Copies the browser client to `dist/_rcc/client.mjs`, which Step 2 imports |
+| `rosey:build` | Moves the build aside, then writes the translated site to `dist` |
 
-Steps 2 and 3 are independent — if you generate locale files with your own script instead of `write-locales`, you still run `install-client` exactly as above. Both resolve the build directory the same way (`--build-dir`, else `ROSEY_SOURCE`, else `source:` in your Rosey config), so on a site whose Rosey config already sets `source: dist` you can drop the flag entirely.
+Adjust `dist` and `--default-language en` if your SSG outputs to a different directory or uses a different source language. Add `_untranslated_site/` to your `.gitignore`.
 
-Step 3 is only needed if your layout imports the client by URL. On a bundled framework using the bare specifier, omit it — `init` detects those and leaves it out.
+**Empty the output folder at the start of `build`**, as `rm -rf dist` does here. Eleventy, Hugo and some others leave old files in place, so Rosey would find the `/fr/` pages from your last local build, treat them as pages your SSG built, and stop updating them. Astro empties it for you. On Hugo, use `hugo --cleanDestinationDir`.
 
-Step 3 must come before the `mv`, so the client is inside the tree Rosey copies through.
+**Check the build command in your CloudCannon site settings is `npm run build`.** An SSG command on its own, such as `eleventy`, skips Rosey.
+
+`rosey:locales` and `rosey:client` are independent — if you generate locale files with your own script instead of `write-locales`, you still run `install-client` exactly as above. Both resolve the build directory the same way (`--build-dir`, else `ROSEY_SOURCE`, else `source:` in your Rosey config), so on a site whose Rosey config already sets `source: dist` you can drop the flag entirely.
+
+`rosey:client` is only needed if your layout imports the client by URL. On a bundled framework using the bare specifier, omit it — `init` detects those and leaves it out. It must run before `rosey:build`, so the client is inside the tree Rosey copies through.
+
+Steps that read the finished site, such as Pagefind, go after `npm run rosey` in `build`. Before it, they only see the default language.
+
+### Bookshop sites
+
+`@bookshop/generate` needs a file CloudCannon writes after the build command, so keep it in `.cloudcannon/postbuild`. Everything else goes in `build`.
 
 ### Why `--exclusions`?
 
@@ -172,6 +182,13 @@ The FAB can be dragged anywhere on the page; its position persists across reload
 
 ```json
 {
+  "scripts": {
+    "build": "astro build && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:build",
+    "rosey:generate": "rosey generate --source dist",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
+    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
+  },
   "dependencies": {
     "astro": "^5.0.0",
     "rosey": "^2.3.10",
@@ -179,6 +196,8 @@ The FAB can be dragged anywhere on the page; its position persists across reload
   }
 }
 ```
+
+No `install-client` here: this example takes the bundled path above, so Vite pulls the client in at build time. Any generator that doesn't bundle needs the `install-client` step — see [SSG Setup](/docs/ssg-setup/).
 
 ### `src/layouts/Layout.astro`
 
@@ -221,19 +240,6 @@ data_config:
   locales_de:
     path: rosey/locales/de.json
 ```
-
-### `.cloudcannon/postbuild`
-
-```bash
-#!/usr/bin/env bash
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
-```
-
-No `install-client` here: this example takes the bundled path above, so Vite pulls the client in at build time. Any generator that doesn't bundle needs the `install-client` step — see [SSG Setup](/docs/ssg-setup/).
 
 ### A page with translatable content
 

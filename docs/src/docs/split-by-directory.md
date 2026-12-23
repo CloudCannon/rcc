@@ -15,7 +15,7 @@ draft: false
 ---
 For pages with large body content — blog posts, documentation articles, landing pages — translating every paragraph and heading individually via `data-rosey` keys can be impractical. Split-by-directory is an alternative approach where body content is translated via per-locale content collections managed natively by your SSG, while shared UI strings (navigation, footer, breadcrumbs, sidebar headings) continue using Rosey.
 
-The two systems work together: the SSG builds locale pages from native content files, and Rosey runs in postbuild to translate the remaining `data-rosey` elements. The connector works identically on these hybrid pages — no changes to the RCC setup are needed.
+The two systems work together: the SSG builds locale pages from native content files, and Rosey runs after it to translate the remaining `data-rosey` elements. The connector works identically on these hybrid pages — no changes to the RCC setup are needed.
 
 ## When to use it
 
@@ -62,7 +62,7 @@ The SSG builds these into locale-prefixed URLs:
 
 ### Rosey merges with pre-existing locale pages
 
-When Rosey runs in the postbuild, it encounters pages that already exist at locale URLs (the ones the SSG built natively). Rosey respects existing content — it doesn't overwrite the page. It only translates elements that have `data-rosey` attributes, such as shared navigation links, footer text, or breadcrumb labels that appear in the page layout.
+When Rosey runs after the site build, it encounters pages that already exist at locale URLs (the ones the SSG built natively). Rosey respects existing content — it doesn't overwrite the page. It only translates elements that have `data-rosey` attributes, such as shared navigation links, footer text, or breadcrumb labels that appear in the page layout.
 
 This means:
 
@@ -229,17 +229,8 @@ On a split-by-directory blog post:
 - **Content Editor / Visual Editor (French collection):** Edit the French blog post as a standalone document — title, body, frontmatter all in French
 - **Visual Editor locale switcher (RCC):** Switch to French and the shared UI strings (breadcrumbs, sidebar, footer) show their French translations with inline editors. The body content is whatever the SSG built from the French content file — it's not affected by the locale switcher since it has no `data-rosey` attributes
 
-## Postbuild pipeline
+## Build pipeline
 
-The postbuild script doesn't change. The same pipeline works for both pure-Rosey pages and split-by-directory pages:
-
-```bash
-#!/usr/bin/env bash
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
-```
+The build scripts don't change. The same pipeline works for both pure-Rosey pages and split-by-directory pages. See [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build).
 
 Rosey's `generate` step scans all built pages (including the locale pages the SSG produced) for `data-rosey` elements. The `build` step then translates those elements on every page, whether the page was built by the SSG or by Rosey. Pages that already exist at a locale URL are updated in place — Rosey doesn't duplicate them.

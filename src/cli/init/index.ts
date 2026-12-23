@@ -2,13 +2,14 @@ import { parseArgs } from "node:util";
 import { resolveLocaleNames } from "../../locale-file";
 import { resolveRoseyConfig, resolveRoseyPaths } from "../../rosey-config";
 import {
-	buildPostbuildBlock,
 	hasRealSource,
+	hookRunsRosey,
 	installDependencies,
+	previewScripts,
 	printInstructions,
 	removeSourceKey,
 	updateCloudCannonConfig,
-	writePostbuild,
+	writeBuildScripts,
 } from "./actions";
 import { detectProject } from "./detect";
 import { askConfirm, askSelect, askText, closePrompts } from "./prompts";
@@ -177,10 +178,10 @@ export async function run(argv: string[]): Promise<void> {
 		console.log("");
 
 		installDependencies(ctx);
-		writePostbuild(ctx, answers);
+		writeBuildScripts(ctx, answers);
 		removeSourceKey(ctx);
 		updateCloudCannonConfig(ctx, answers);
-		printInstructions(answers);
+		printInstructions(ctx, answers);
 		return;
 	}
 
@@ -245,19 +246,17 @@ export async function run(argv: string[]): Promise<void> {
 		bundledFramework: ctx.bundledFramework,
 	};
 
-	// ── Postbuild confirmation (before closing prompts) ──────────────
+	// ── Build script confirmation (before closing prompts) ───────────
 
-	let writePostbuildFile = true;
-	if (ctx.postbuildExists) {
-		console.log("\n  Existing .cloudcannon/postbuild found.");
-		console.log("  The following Rosey commands will be appended:\n");
-		// Render exactly what writePostbuild appends (the "# Rosey"-headed block).
-		const preview = `# Rosey\n${buildPostbuildBlock(answers)}`;
-		for (const line of preview.split("\n")) {
-			console.log(`    ${line}`);
-		}
+	let writeScripts = true;
+	if (ctx.hasPackageJson && !hookRunsRosey(ctx)) {
+		console.log("\n  These scripts will be added to package.json, and");
+		console.log(
+			`  \`${ctx.packageManager} run rosey\` to the end of \`build\`:\n`,
+		);
+		previewScripts(ctx, answers);
 		console.log("");
-		writePostbuildFile = await askConfirm("Append these commands?", true);
+		writeScripts = await askConfirm("Add these scripts?", true);
 	}
 
 	let shouldRemoveSource = false;
@@ -276,10 +275,10 @@ export async function run(argv: string[]): Promise<void> {
 
 	installDependencies(ctx);
 
-	if (writePostbuildFile) {
-		writePostbuild(ctx, answers);
+	if (writeScripts) {
+		writeBuildScripts(ctx, answers);
 	} else {
-		console.log("  Skipped .cloudcannon/postbuild (user declined).");
+		console.log("  Skipped package.json scripts (user declined).");
 	}
 
 	if (shouldRemoveSource) {
@@ -292,5 +291,5 @@ export async function run(argv: string[]): Promise<void> {
 
 	updateCloudCannonConfig(ctx, answers);
 
-	printInstructions(answers);
+	printInstructions(ctx, answers);
 }

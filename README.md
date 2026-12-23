@@ -33,7 +33,7 @@ The package ships a **client-side injector** (auto-runs in the Visual Editor) an
 
 ## Quick Start
 
-The fastest way to get set up is with the `init` wizard. It installs dependencies, creates the postbuild script, and configures `cloudcannon.config.yml` for you:
+The fastest way to get set up is with the `init` wizard. It installs dependencies, adds the Rosey steps to your `build` script, and configures `cloudcannon.config.yml` for you:
 
 ```bash
 npx rosey-cloudcannon-connector init
@@ -79,17 +79,24 @@ data_config:
     path: rosey/locales/de.json
 ```
 
-**2. Set up the postbuild** at `.cloudcannon/postbuild`:
+**2. Add Rosey to your build** in `package.json`. Keep your own site build command in place of `eleventy`:
 
-```bash
-#!/usr/bin/env bash
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-npx rosey-cloudcannon-connector install-client --build-dir dist
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+{
+  "scripts": {
+    "build": "rm -rf dist && eleventy && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
+    "rosey:generate": "rosey generate --source dist",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
+    "rosey:client": "rosey-cloudcannon-connector install-client --build-dir dist",
+    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
+  }
+}
 ```
+
+**Empty the output folder at the start of `build`**, as `rm -rf dist` does here. Eleventy, Hugo and some others leave old files in place, so Rosey would find the `/fr/` pages from your last local build, treat them as pages your SSG built, and stop updating them. Astro empties it for you. On Hugo, use `hugo --cleanDestinationDir`.
+
+In your CloudCannon site settings, check the build command is `npm run build`, so CloudCannon and your local builds run the same steps.
 
 The `--exclusions` flag overrides Rosey's default (`\.(html?|json)$`) so that JSON files like `_rcc/locales.json` and `_cloudcannon/info.json` flow through the build as assets. Without it, those files are excluded and must be manually copied back.
 

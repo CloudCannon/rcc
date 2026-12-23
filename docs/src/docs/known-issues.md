@@ -38,7 +38,7 @@ If you need to translate content outside `<main>` (like navigation links), those
 
 ### JSON files excluded by default in Rosey build
 
-Rosey's default `--exclusions` regex (`\.(html?|json)$`) prevents JSON files from being copied through the build as assets. This blocks essential files like `_rcc/locales.json` (the RCC locale manifest) and `_cloudcannon/info.json` (Bookshop component data). The postbuild `rosey build` command should include `--exclusions "\.(html?)$"` to let JSON files pass through. See [Getting Started: Step 4](/docs/#step-4-set-up-the-postbuild-script) for the full postbuild example.
+Rosey's default `--exclusions` regex (`\.(html?|json)$`) prevents JSON files from being copied through the build as assets. This blocks essential files like `_rcc/locales.json` (the RCC locale manifest) and `_cloudcannon/info.json` (Bookshop component data). The `rosey build` command should include `--exclusions "\.(html?)$"` to let JSON files pass through. See [Getting Started: Step 4](/docs/#step-4-set-up-the-postbuild-script) for the full postbuild example.
 
 If the locale manifest is missing from the final output, the connector won't find any locales and the switcher won't appear.
 
@@ -56,7 +56,7 @@ A `data-rosey` element added to the source but not yet present in the locale fil
 
 - Confirm you're in the CloudCannon Visual Editor (not the Content Editor or a local dev server)
 - Check that the script is being imported — look for `RCC:` messages in the browser console
-- Ensure `write-locales --build-dir` ran successfully in your postbuild and `/_rcc/locales.json` is being served
+- Ensure `write-locales --build-dir` ran successfully in your build and `/_rcc/locales.json` is being served
 - Ensure at least one `data-rosey` element exists inside the snapshot boundary
 - Check that a `<main>` element or `[data-rcc]` element exists on the page
 
@@ -78,7 +78,7 @@ A `data-rosey` element added to the source but not yet present in the locale fil
 
 ### Stale badges show unexpected counts
 
-- Run `write-locales` to update `_base_original` fields — this happens automatically in the postbuild
+- Run `write-locales` to update `_base_original` fields — this happens automatically in the build
 - If you've edited source content locally, push and trigger a CloudCannon build to regenerate `base.json` and update `_base_original` values
 
 ### Inline editors don't match expected toolbar options

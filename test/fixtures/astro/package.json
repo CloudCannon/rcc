@@ -3,7 +3,11 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "astro build && bash .cloudcannon/postbuild",
+    "build": "astro build && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:strip-fresh",
+    "rosey:generate": "rosey generate --source dist",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist --locales fr,ar",
+    "rosey:strip-fresh": "node strip-fresh-key.mjs",
     "verify": "node verify-bundle.mjs && node verify-locales.mjs"
   },
   "dependencies": {

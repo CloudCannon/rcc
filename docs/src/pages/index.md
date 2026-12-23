@@ -30,7 +30,7 @@ The connector auto-detects every `data-rosey` tagged element on the page, inject
 
 5. Rosey ingests the locale files at the end of the build and generates the complete multilingual site.
 
-Everything after step 1 runs in your site's postbuild, so it happens automatically on every build.
+Everything after step 1 runs in your site's `build` script, so it happens automatically on every build.
 
 ## What you need
 
@@ -47,7 +47,7 @@ Everything after step 1 runs in your site's postbuild, so it happens automatical
 npx rosey-cloudcannon-connector init
 ```
 
-The `init` wizard installs dependencies, writes the postbuild script, and configures `cloudcannon.config.yml`. From there you tag your templates and import the client in your layout — see [Getting Started](/docs/).
+The `init` wizard installs dependencies, adds Rosey to your `build` script, and configures `cloudcannon.config.yml`. From there you tag your templates and import the client in your layout — see [Getting Started](/docs/).
 
 ## What's in the box
 

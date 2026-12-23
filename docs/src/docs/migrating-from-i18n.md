@@ -68,7 +68,7 @@ Follow the [Getting Started](/docs/) guide for the Rosey/RCC setup, and refer to
 1. **Extract** existing translations into Rosey's locale JSON format
 2. **Remove** the old i18n system (packages, config, routing, `t()` calls)
 3. **Verify** the site builds and renders correctly in the default language
-4. **Apply** the Rosey stack (tag elements, import the connector, configure CloudCannon, set up postbuild)
+4. **Apply** the Rosey stack (tag elements, import the connector, configure CloudCannon, add Rosey to the build script)
 5. **Merge** extracted translations into the generated locale files
 
 ## Astro's built-in i18n

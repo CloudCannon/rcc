@@ -15,7 +15,7 @@ draft: false
 ---
 How to load the RCC client in each static site generator.
 
-The build side is the same everywhere. `install-client` runs in `.cloudcannon/postbuild`, after your site build, and copies the client into your build output:
+The build side is the same everywhere. `install-client` runs in your `build` script, after your site build, and copies the client into your build output:
 
 ```bash
 npx rosey-cloudcannon-connector install-client
@@ -111,7 +111,7 @@ Jekyll needs `rosey` and `rosey-cloudcannon-connector` available to `npx` at bui
 
 ## Astro (and other bundled frameworks)
 
-Astro bundles browser JS through Vite, so it resolves the bare specifier and you can skip `install-client` entirely — the bundler handles hashing and versioning. `init` detects Astro, Next, Nuxt, SvelteKit and Gatsby from your `package.json` and omits the postbuild step for them.
+Astro bundles browser JS through Vite, so it resolves the bare specifier and you can skip `install-client` entirely — the bundler handles hashing and versioning. `init` detects Astro, Next, Nuxt, SvelteKit and Gatsby from your `package.json` and omits the step for them.
 
 ```astro
 ---
@@ -129,7 +129,7 @@ const roseyRoot = Astro.url.pathname.replace(/^\/|\/$/g, "") || "index";
 </script>
 ```
 
-The URL form works here too, if you'd rather run one setup across a mixed estate of sites — add the `install-client` line back to your postbuild. Pick one; don't do both, or the client loads twice.
+The URL form works here too, if you'd rather run one setup across a mixed estate of sites — add the `install-client` step back to your build. Pick one; don't do both, or the client loads twice.
 
 If you're unsure whether your framework bundles, use the URL form. It works either way, and it's the safe default: a bare specifier on a generator that doesn't bundle fails with nothing in the console but a resolution error.
 
@@ -139,7 +139,7 @@ The client only looks for `data-rosey`. How the surrounding element becomes edit
 
 - **Plain `data-rosey`** — the client creates its own inline editors. Nothing else needed.
 - **CloudCannon editable regions** — put `data-rosey` on the same element as `data-editable="text"`/`data-prop`, and the client inherits that region's toolbar config for its locale editors. A field holding HTML needs `data-type="block"` (or `"text"`) on the region *and* a `type: html` input in `cloudcannon.config.yml` — the on-canvas region and the sidebar input are independent channels, so configuring one doesn't configure the other. Without a `data-type`, a rich field defaults to `span` and reads as perpetually stale. Note `data-editable="source"` is a different thing: it edits whole HTML files via `data-path`, not frontmatter, and isn't what you want here.
-- **Bookshop components** — components emit `data-rosey` from their own templates; keys namespace under the component's `_uuid`. The client pauses and resumes Bookshop live editing around a locale switch. Bookshop sites also need `npx @bookshop/generate` in the postbuild, which builds the live script and injects its connector. For sidebar edits to re-render, the component must be bound to data (`bind:`, not literal params), its config must sit at `<library>/bookshop/bookshop.config.cjs`, and its `spec.structures` must name the array it belongs to.
+- **Bookshop components** — components emit `data-rosey` from their own templates; keys namespace under the component's `_uuid`. The client pauses and resumes Bookshop live editing around a locale switch. Bookshop sites also need `npx @bookshop/generate` in `.cloudcannon/postbuild`, which builds the live script and injects its connector. For sidebar edits to re-render, the component must be bound to data (`bind:`, not literal params), its config must sit at `<library>/bookshop/bookshop.config.cjs`, and its `spec.structures` must name the array it belongs to.
 
 `test/fixtures/eleventy` covers the editable-regions and Bookshop styles on the same Eleventy site, one page each.
 
@@ -149,8 +149,8 @@ The client only looks for `data-rosey`. How the surrounding element becomes edit
 
 **`Failed to resolve module specifier "rosey-cloudcannon-connector"`.** The layout is using the bare specifier on a generator that doesn't bundle. Switch to `/_rcc/client.mjs`.
 
-**404 on `/_rcc/client.mjs`.** `install-client` didn't run, or ran against a different directory than the one being served. Check it's in `.cloudcannon/postbuild` before the `mv` step, and that its resolved destination matches your build output.
+**404 on `/_rcc/client.mjs`.** `install-client` didn't run, or ran against a different directory than the one being served. Check it runs before the `mv` step, that CloudCannon's build command is your `build` script, and that its resolved destination matches your build output.
 
 **404 on `/_rcc/locales.json`.** That's `write-locales`, not `install-client`. Both write into the same `_rcc` directory but they're separate commands — see [write-locales](/docs/write-locales/).
 
-**Both files exist locally but 404 on CloudCannon.** Rosey's default `--exclusions` regex strips JSON when building the translated site. Use `--exclusions "\.(html?)$"` on `rosey build`, as in [Getting Started: Step 4](/docs/#step-4-set-up-the-postbuild-script).
+**Both files exist locally but 404 on CloudCannon.** Rosey's default `--exclusions` regex strips JSON when building the translated site. Use `--exclusions "\.(html?)$"` on `rosey build`, as in [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build).

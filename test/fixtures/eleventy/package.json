@@ -2,7 +2,11 @@
   "name": "rcc-fixture-eleventy",
   "private": true,
   "scripts": {
-    "build": "eleventy && node stub-cc-info.mjs && bash .cloudcannon/postbuild",
+    "build": "eleventy && npm run rosey && node stub-cc-info.mjs && bash .cloudcannon/postbuild",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client",
+    "rosey:generate": "ROSEY_LANGUAGES='[fr, ar]' rosey generate",
+    "rosey:locales": "ROSEY_LANGUAGES='[fr, ar]' rosey-cloudcannon-connector write-locales --rosey-dir rosey",
+    "rosey:client": "rosey-cloudcannon-connector install-client",
     "verify": "node verify-bundle.mjs && node verify-locales.mjs && node verify-bookshop-live.mjs"
   },
   "dependencies": {

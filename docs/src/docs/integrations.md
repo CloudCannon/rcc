@@ -48,7 +48,7 @@ A plain `!==` is enough for the stale check: `write-locales` converges `original
 
 ### Pipeline overview
 
-The standard CloudCannon postbuild runs three steps:
+The standard build runs three Rosey steps after your site build:
 
 ```
 rosey generate  →  write-locales  →  rosey build
@@ -64,41 +64,29 @@ Your middleware slots in around `write-locales` — before it, after it, or in p
 
 Let `write-locales` handle key syncing (adding new entries, removing stale ones, updating `_base_original`), then run your script on the resulting locale files. This is the simplest pattern — you get clean, up-to-date files and only need to fill in translations.
 
-```bash
-#!/usr/bin/env bash
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
+Add your script to the `rosey` chain in `package.json`, after `rosey:locales`:
 
-# Your middleware runs here — locale files are synced and ready
-node scripts/translate-empty-values.mjs
-
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+"rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:translate && npm run rosey:client && npm run rosey:build",
+"rosey:translate": "node scripts/translate-empty-values.mjs"
 ```
+
+The other scripts are in [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build).
 
 ### Before `write-locales`
 
 Pull translations from an external source into the locale files first, then let `write-locales` run. On entries it finds, `write-locales` leaves `value` alone and updates `_base_original` — so externally-provided translations survive the sync. The exception is text with [its own translation field](/docs/write-locales/#text-with-its-own-translation-field), where a filled-in field always wins. It may rewrite `original` when the source says the same thing in a different serialization (see [Serialization](/docs/stale-translations/#serialization)), which changes the spelling of the anchor, never its content.
 
-```bash
-#!/usr/bin/env bash
-npx rosey generate --source dist
-
-# Pull translations from your TMS before write-locales runs
-node scripts/pull-from-tms.mjs
-
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+"rosey": "npm run rosey:generate && npm run rosey:pull && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
+"rosey:pull": "node scripts/pull-from-tms.mjs"
 ```
 
 ### Replace `write-locales` entirely
 
 If your workflow doesn't need `write-locales` at all, replace it with your own script. See [write-locales: Using your own script](/docs/write-locales/#using-your-own-script-instead-of-write-locales) for what the connector expects.
 
-Keep `npx rosey-cloudcannon-connector install-client` in your postbuild regardless. It's a separate command that copies the browser client into your build output, independent of how locale files get generated — see [SSG Setup](/docs/ssg-setup/).
+Keep the `rosey:client` script (`install-client`) in your build regardless. It's a separate command that copies the browser client into your build output, independent of how locale files get generated — see [SSG Setup](/docs/ssg-setup/).
 
 ## Machine translation example
 
@@ -150,9 +138,9 @@ for (const file of readdirSync(LOCALES_DIR)) {
 }
 ```
 
-Run this after `write-locales` in your postbuild. Note that it also handles stale entries — when the source text has changed, it re-translates using `_base_original` (the current source) and updates `original` to mark it as reviewed.
+Run this after `write-locales` in your build. Note that it also handles stale entries — when the source text has changed, it re-translates using `_base_original` (the current source) and updates `original` to mark it as reviewed.
 
-The early `continue` when `toTranslate.length === 0` is important — it means the script makes zero API calls when there's nothing to translate. This makes it safe to include in every postbuild without adding latency to routine content edits.
+The early `continue` when `toTranslate.length === 0` is important — it means the script makes zero API calls when there's nothing to translate. This makes it safe to include in every build without adding latency to routine content edits.
 
 ## External TMS integration (Crowdin, Phrase, Smartling, etc.)
 
@@ -163,7 +151,7 @@ Translation Management Systems work with the locale files through a two-way sync
 After `write-locales` runs, push new or changed keys to your TMS for professional translators to work on:
 
 ```bash
-# In postbuild, after write-locales
+# After write-locales
 node scripts/push-to-tms.mjs
 ```
 
@@ -174,7 +162,7 @@ Your push script reads the locale files, identifies entries that need translatio
 Before or after `write-locales`, pull completed translations back:
 
 ```bash
-# In postbuild, before write-locales (so write-locales preserves them)
+# Before write-locales (so write-locales preserves them)
 node scripts/pull-from-tms.mjs
 npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
 ```
@@ -186,8 +174,8 @@ Your pull script fetches completed translations from the TMS API and writes them
 The typical TMS workflow:
 
 1. Editor updates source content in CloudCannon → commits to git
-2. Postbuild runs `write-locales` → new keys appear in locale JSON
-3. Push script (in the same postbuild) sends new keys to the TMS
+2. The build runs `write-locales` → new keys appear in locale JSON
+3. Push script (in the same build) sends new keys to the TMS
 4. Professional translators work in the TMS
 5. On next build, pull script fetches completed translations back into locale JSON
 6. Rosey builds the translated site
@@ -229,27 +217,27 @@ if (errors > 0) {
 }
 ```
 
-Add this after your translation step in the postbuild. A non-zero exit code fails the CloudCannon build, preventing broken translations from going live. Extend with your own checks — placeholder preservation, max length for UI strings, forbidden characters, etc.
+Add this after your translation step in the `rosey` chain. A non-zero exit code fails the build, preventing broken translations from going live. Extend with your own checks — placeholder preservation, max length for UI strings, forbidden characters, etc.
 
 ## Scheduling translation with CI
 
-Translation scripts belong in the postbuild — they have access to the freshly built site, the locale files, and the full Node environment, all in a single predictable pipeline. But the postbuild runs on *every* CloudCannon build, including routine content edits. If your translation script is smart about skipping (see [Machine translation example](#machine-translation-example) — exit early when there's nothing to translate), this is fine. But you may still want explicit control over *when* translation runs — nightly batches, weekly syncs, or on-demand triggers rather than on every save.
+Translation scripts belong in the build script — they have access to the freshly built site, the locale files, and the full Node environment, all in a single predictable pipeline. But it runs on *every* build, including routine content edits. If your translation script is smart about skipping (see [Machine translation example](#machine-translation-example) — exit early when there's nothing to translate), this is fine. But you may still want explicit control over *when* translation runs — nightly batches, weekly syncs, or on-demand triggers rather than on every save.
 
-This is where CI shines. Not for running the translation itself, but for **controlling when a build happens** — and therefore when the postbuild (with your translation step) runs.
+This is where CI shines. Not for running the translation itself, but for **controlling when a build happens** — and therefore when your translation step runs.
 
 ### How CloudCannon and git work together
 
-Every edit in CloudCannon is a git commit. Every git commit triggers a CloudCannon rebuild. The postbuild runs as part of that rebuild. This means:
+Every edit in CloudCannon is a git commit. Every git commit triggers a CloudCannon rebuild. The rebuild runs your `build` script. This means:
 
 - A CI job that commits to the repo triggers a CloudCannon rebuild automatically
-- A CI job that triggers a CloudCannon build via API runs the postbuild (including translation) on CloudCannon's infrastructure
-- Translation results committed by the postbuild flow back into git and are available to the next build
+- A CI job that triggers a CloudCannon build via API runs the same script (including translation) on CloudCannon's infrastructure
+- Translation results written by the build are synced back into git and are available to the next build
 
 The git repo is the single source of truth at every step. CloudCannon, your translation scripts, and CI all work with the same files.
 
 ### GitHub Actions example: scheduled rebuilds
 
-Use a cron job to trigger a CloudCannon rebuild on a schedule. The rebuild runs the full postbuild — including your translation step:
+Use a cron job to trigger a CloudCannon rebuild on a schedule. The rebuild runs your full `build` script — including your translation step:
 
 {% raw %}
 ```yaml
@@ -286,7 +274,7 @@ The round-trip:
 
 1. Editors update content in CloudCannon throughout the day → commits to git
 2. Each build runs `write-locales`, adding new keys to locale JSON. Translation script skips (nothing new to translate, or you choose not to run it on every build).
-3. Nightly CI triggers a rebuild → postbuild runs `write-locales` + translation script → new translations are committed
+3. Nightly CI triggers a rebuild → the build runs `write-locales` + translation script → new translations are committed
 4. CloudCannon rebuilds with the translated site live
 
 ### Event-driven triggers
@@ -304,21 +292,10 @@ on:
 
 ### Gating translation with environment variables
 
-If you want the translation script in your postbuild but only want it to run on scheduled builds (not every content edit), gate it with an environment variable:
+If you want the translation script in your build but only want it to run on scheduled builds (not every content edit), gate it with an environment variable:
 
-```bash
-#!/usr/bin/env bash
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-
-# Only run translation when explicitly triggered
-if [ "$RUN_TRANSLATION" = "true" ]; then
-  node scripts/translate-empty-values.mjs
-fi
-
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+"rosey:translate": "if [ \"$RUN_TRANSLATION\" = \"true\" ]; then node scripts/translate-empty-values.mjs; fi"
 ```
 
 Set `RUN_TRANSLATION=true` as a build environment variable on your scheduled CI trigger, or configure it in CloudCannon's site settings for specific build contexts.

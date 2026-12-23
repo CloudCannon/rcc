@@ -13,7 +13,7 @@ SEO_options:
   description:
 draft: false
 ---
-The connector is designed to work with minimal configuration. Most sites only need `data-rosey` attributes on translatable elements, `data_config` entries in `cloudcannon.config.yml`, and the postbuild script. This page covers all available configuration options.
+The connector is designed to work with minimal configuration. Most sites only need `data-rosey` attributes on translatable elements, `data_config` entries in `cloudcannon.config.yml`, and the Rosey steps in your build script. This page covers all available configuration options.
 
 ## Snapshot boundary
 

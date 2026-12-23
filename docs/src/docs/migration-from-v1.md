@@ -28,8 +28,8 @@ This guide covers upgrading from RCC v1 (form-based YAML editing in CloudCannon'
 | **Client-side script**        | None                                              | Injector with floating locale switcher             |
 | **Auto-tagger**               | `data-rosey-tagger` attribute + `tag` CLI command | Removed                                            |
 | **`generateRoseyId` utility** | Exported from `rosey-cloudcannon-connector/utils` | Removed                                            |
-| **Smartling integration**     | Built-in                                          | Removed — write your own postbuild step            |
-| **Postbuild commands**        | `tag` + `generate` + `rosey build`                | `rosey generate` + `write-locales` + `rosey build` |
+| **Smartling integration**     | Built-in                                          | Removed — write your own build step                |
+| **Build commands**            | `tag` + `generate` + `rosey build`                | `rosey generate` + `write-locales` + `rosey build` |
 | **CloudCannon collection**    | `translations` collection with YAML files         | `data_config` entries for locale JSON files        |
 | **Staging site**              | Separate staging-to-production workflow           | Not needed — single site covers all cases          |
 
@@ -37,7 +37,7 @@ For the complete itemised list of what was added and removed, see the [changelog
 
 Two notes before you start:
 
-- **Machine translation.** v2 bundles no translation service. Because everything now lives in one JSON format, plugging one in is a standalone postbuild step that reads and writes `rosey/locales/*.json` — see [External Integrations](/docs/integrations/). Smartling users will need to port their integration, but it's a smaller job than v1's multi-step chain.
+- **Machine translation.** v2 bundles no translation service. Because everything now lives in one JSON format, plugging one in is a standalone build step that reads and writes `rosey/locales/*.json` — see [External Integrations](/docs/integrations/). Smartling users will need to port their integration, but it's a smaller job than v1's multi-step chain.
 - **Staging sites.** If you ran the v1 staging-to-production split, you can decommission the staging site once the migration is verified.
 
 ## Migration steps
@@ -46,11 +46,11 @@ Two notes before you start:
 
 Before migrating, make sure all translations are saved and up to date. Run a final v1 build to ensure `rosey/locales/*.json` files are current — these contain your actual translations and you'll want to preserve them.
 
-### 2. Update the postbuild script
+### 2. Move Rosey into your build script
 
-Replace the v1 postbuild with the v2 version. The key differences: no `tag` command, `write-locales` instead of `generate`, an `install-client` step (v1 had no client-side component at all), and an `--exclusions` override so JSON assets (like the `_rcc` manifest and `_cloudcannon/info.json`) pass through the Rosey build.
+Delete the v1 commands from `.cloudcannon/postbuild` and add the v2 scripts to `package.json`, so local builds are translated too. The key differences: no `tag` command, `write-locales` instead of `generate`, an `install-client` step (v1 had no client-side component at all), and an `--exclusions` override so JSON assets (like the `_rcc` manifest and `_cloudcannon/info.json`) pass through the Rosey build.
 
-**v1:**
+**v1**, in `.cloudcannon/postbuild`:
 
 ```bash
 #!/usr/bin/env bash
@@ -61,17 +61,24 @@ mv ./dist ./untranslated_site
 npx rosey build --source untranslated_site --dest dist --default-language-at-root
 ```
 
-**v2:**
+**v2**, in `package.json`, keeping your own site build command in place of `eleventy`:
 
-```bash
-#!/usr/bin/env bash
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist
-npx rosey-cloudcannon-connector install-client --build-dir dist
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+{
+  "scripts": {
+    "build": "rm -rf dist && eleventy && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
+    "rosey:generate": "rosey generate --source dist",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --rosey-dir rosey --build-dir dist",
+    "rosey:client": "rosey-cloudcannon-connector install-client --build-dir dist",
+    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
+  }
+}
 ```
+
+Keep the `rm -rf dist` unless your SSG empties its output folder itself — see [Getting Started: Step 4](/docs/#step-4-add-rosey-to-your-build).
+
+Check the build command in your CloudCannon site settings is `npm run build`.
 
 `install-client` is only needed if your layout imports the client by URL rather than as a bare specifier — that is, on any SSG that doesn't bundle browser JS. It's harmless to include either way. See step 4.
 
@@ -126,7 +133,7 @@ Import the connector in your site's layout file. This is new in v2 — v1 had no
 
 Place this inside the `<body>`, before or after your `<main>` element. See [Getting Started: Step 2](/docs/#step-2-import-the-script-in-your-layout) for more detail.
 
-**Framework note:** The import above works in Astro and other Vite-based frameworks because Vite bundles `node_modules` imports automatically. On **11ty, Hugo, Jekyll** and other non-bundled SSGs the browser can't resolve a package name, so add `install-client` to your postbuild (step 2 above) and import the URL it writes instead:
+**Framework note:** The import above works in Astro and other Vite-based frameworks because Vite bundles `node_modules` imports automatically. On **11ty, Hugo, Jekyll** and other non-bundled SSGs the browser can't resolve a package name, so add `install-client` to your build (step 2 above) and import the URL it writes instead:
 
 ```html
 <script>

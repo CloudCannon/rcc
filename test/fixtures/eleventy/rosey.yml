@@ -4,8 +4,8 @@
 # This fixture deliberately spreads settings across all three layers to prove
 # the connector's resolution (src/rosey-config.ts):
 #   * baseline (everything here)      ← this file
-#   * languages / locales             ← ROSEY_LANGUAGES env (.cloudcannon/postbuild)
-#   * connector roseyDir              ← --source CLI flag  (.cloudcannon/postbuild)
+#   * languages / locales             ← ROSEY_LANGUAGES env (package.json scripts)
+#   * connector roseyDir              ← --rosey-dir CLI flag (package.json scripts)
 #
 # Terminology: Rosey `source` = build dir (connector --dest), Rosey `locales` =
 # the locale-files directory, Rosey `languages` = connector --locales.

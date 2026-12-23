@@ -7,7 +7,6 @@ interface ProjectContext {
     hasPackageJson: boolean;
     roseyInstalled: boolean;
     rccInstalled: boolean;
-    postbuildExists: boolean;
     postbuildContent: string | null;
     bookshopDetected: boolean;
     /** Framework that bundles layout `<script>` tags, so a bare specifier resolves. */
@@ -28,7 +27,8 @@ interface WizardAnswers {
     bundledFramework: string | null;
 }
 
-declare function buildPostbuildBlock(answers: WizardAnswers): string;
+/** The `package.json` scripts that run Rosey, in the order `rosey` chains them. */
+declare function buildRoseyScripts(answers: WizardAnswers, packageManager: ProjectContext["packageManager"]): Record<string, string>;
 
 /** Remove the top-level `source` and prepend it to every path that was relative to it. */
 declare function removeSourceFromYaml(raw: string, source: string): string;
@@ -272,4 +272,4 @@ declare function mergeTranslations(options: MergeOptions): Promise<MergeResult>;
 /** Describe where a translation's tags, links or image sources differ from its source. */
 declare function validateHtml(original: string, translated: string): string[];
 
-export { CLIENT_FILENAME, addLocalesToYaml, buildPostbuildBlock, collapseSerializerNoise, detectProject, installClient, mergeTranslations, normalizeSource, normalizeSourceNode, padBlockBoundaries, prepareTranslations, removeSourceFromYaml, resolveRoseyConfig, resolveRoseyKey, resolveRoseyPaths, validateHtml };
+export { CLIENT_FILENAME, addLocalesToYaml, buildRoseyScripts, collapseSerializerNoise, detectProject, installClient, mergeTranslations, normalizeSource, normalizeSourceNode, padBlockBoundaries, prepareTranslations, removeSourceFromYaml, resolveRoseyConfig, resolveRoseyKey, resolveRoseyPaths, validateHtml };

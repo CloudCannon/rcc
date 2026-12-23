@@ -3,7 +3,7 @@
 // `normalizeSource` only into the DOM client bundle (importing that in node
 // risks evaluating `document`). This tiny entry makes both importable from
 // node without a DOM shim. Not part of the public API — test-only.
-export { buildPostbuildBlock } from "./cli/init/actions";
+export { buildRoseyScripts } from "./cli/init/actions";
 export { detectProject } from "./cli/init/detect";
 export { addLocalesToYaml, removeSourceFromYaml } from "./cli/init/yaml-config";
 export { CLIENT_FILENAME, installClient } from "./install-client";
