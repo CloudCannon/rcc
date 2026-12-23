@@ -3,7 +3,7 @@ import path from "node:path";
 import { assertBuildDir } from "./build-dir";
 import { CC_CONFIG_FILES } from "./cc-config-files";
 import { collectFieldTranslations } from "./field-translations";
-import { writeLocaleFile } from "./locale-file";
+import { resolveLocaleNames, writeLocaleFile } from "./locale-file";
 import { collapseSerializerNoise } from "./serializer-noise";
 import type { LocaleEntry } from "./types";
 
@@ -153,6 +153,8 @@ export async function writeLocales(
 			await stripMarkers();
 			return;
 		}
+	} else {
+		locales = await resolveLocaleNames(locales, localesDir);
 	}
 
 	for (const locale of locales) {

@@ -7359,8 +7359,27 @@ var require_dist = __commonJS({
 // src/cli/init/index.ts
 var import_node_util = require("util");
 
-// src/rosey-config.ts
+// src/locale-file.ts
 var import_node_fs = __toESM(require("fs"));
+async function resolveLocaleNames(locales, localesDir) {
+  const files = await import_node_fs.default.promises.readdir(localesDir).catch(() => []);
+  const existing = files.filter((file) => file.endsWith(".json")).map((file) => file.slice(0, -".json".length));
+  const names = locales.map((locale) => {
+    if (existing.includes(locale)) return locale;
+    const name = locale.toLowerCase();
+    return existing.find((other) => other.toLowerCase() === name) ?? name;
+  });
+  return [...new Set(names)];
+}
+async function writeLocaleFile(file, entries) {
+  const sorted = Object.fromEntries(
+    Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))
+  );
+  await import_node_fs.default.promises.writeFile(file, JSON.stringify(sorted, null, 2));
+}
+
+// src/rosey-config.ts
+var import_node_fs2 = __toESM(require("fs"));
 var import_node_path = __toESM(require("path"));
 var import_yaml = __toESM(require_dist());
 var CONFIG_FILES = ["rosey.yaml", "rosey.yml", "rosey.json"];
@@ -7399,7 +7418,7 @@ function readConfigFile(cwd) {
     const full = import_node_path.default.join(cwd, file);
     let raw;
     try {
-      raw = import_node_fs.default.readFileSync(full, "utf-8");
+      raw = import_node_fs2.default.readFileSync(full, "utf-8");
     } catch {
       continue;
     }
@@ -7409,7 +7428,7 @@ function readConfigFile(cwd) {
       return {};
     }
   }
-  if (import_node_fs.default.existsSync(import_node_path.default.join(cwd, "rosey.toml"))) {
+  if (import_node_fs2.default.existsSync(import_node_path.default.join(cwd, "rosey.toml"))) {
     console.warn(
       "RCC: found rosey.toml, which this tool doesn't read. Use rosey.yml/.yaml/.json, or pass values via flags."
     );
@@ -7451,7 +7470,7 @@ function resolveRoseyConfig(cwd = process.cwd(), env = process.env) {
 
 // src/cli/init/actions.ts
 var import_node_child_process = require("child_process");
-var import_node_fs2 = __toESM(require("fs"));
+var import_node_fs3 = __toESM(require("fs"));
 var import_node_path3 = __toESM(require("path"));
 
 // src/cli/init/yaml-config.ts
@@ -7701,8 +7720,8 @@ function writePostbuild(ctx, answers) {
 # Rosey
 ${block}
 `;
-    import_node_fs2.default.mkdirSync(dir, { recursive: true });
-    import_node_fs2.default.writeFileSync(filePath, appended);
+    import_node_fs3.default.mkdirSync(dir, { recursive: true });
+    import_node_fs3.default.writeFileSync(filePath, appended);
     console.log("\u2713  Appended Rosey commands to .cloudcannon/postbuild");
   } else {
     const content = `#!/usr/bin/env bash
@@ -7710,8 +7729,8 @@ ${block}
 # Rosey
 ${block}
 `;
-    import_node_fs2.default.mkdirSync(dir, { recursive: true });
-    import_node_fs2.default.writeFileSync(filePath, content, { mode: 493 });
+    import_node_fs3.default.mkdirSync(dir, { recursive: true });
+    import_node_fs3.default.writeFileSync(filePath, content, { mode: 493 });
     console.log("\u2713  Created .cloudcannon/postbuild");
   }
 }
@@ -7761,7 +7780,7 @@ function removeSourceKey(ctx) {
   if (!hasRealSource(ctx)) return;
   if (!ctx.ccConfigPath) return;
   const source = ctx.ccSource.replace(/\/+$/, "");
-  const raw = import_node_fs2.default.readFileSync(ctx.ccConfigPath, "utf-8");
+  const raw = import_node_fs3.default.readFileSync(ctx.ccConfigPath, "utf-8");
   let updated;
   try {
     if (ctx.ccConfigFormat === "json") {
@@ -7781,7 +7800,7 @@ function removeSourceKey(ctx) {
     );
     return;
   }
-  import_node_fs2.default.writeFileSync(ctx.ccConfigPath, updated);
+  import_node_fs3.default.writeFileSync(ctx.ccConfigPath, updated);
   console.log(
     `\u2713  Removed \`source: ${ctx.ccSource}\` and updated paths in ${import_node_path3.default.basename(ctx.ccConfigPath)}`
   );
@@ -7825,14 +7844,14 @@ function updateCloudCannonConfig(ctx, answers) {
   }
   if (!ctx.ccConfigPath) {
     const newPath = import_node_path3.default.join(process.cwd(), "cloudcannon.config.yml");
-    import_node_fs2.default.writeFileSync(
+    import_node_fs3.default.writeFileSync(
       newPath,
       addLocalesToYaml("", answers.locales, answers.localesDir)
     );
     console.log("\u2713  Created cloudcannon.config.yml");
     return;
   }
-  const raw = import_node_fs2.default.readFileSync(ctx.ccConfigPath, "utf-8");
+  const raw = import_node_fs3.default.readFileSync(ctx.ccConfigPath, "utf-8");
   let updated;
   if (ctx.ccConfigFormat === "json") {
     updated = updateJsonConfig(raw, answers);
@@ -7849,7 +7868,7 @@ function updateCloudCannonConfig(ctx, answers) {
     }
   }
   if (updated !== raw) {
-    import_node_fs2.default.writeFileSync(ctx.ccConfigPath, updated);
+    import_node_fs3.default.writeFileSync(ctx.ccConfigPath, updated);
     console.log(`\u2713  Updated ${import_node_path3.default.basename(ctx.ccConfigPath)}`);
   } else {
     console.log(
@@ -7905,7 +7924,7 @@ function printInstructions(answers) {
 }
 
 // src/cli/init/detect.ts
-var import_node_fs3 = __toESM(require("fs"));
+var import_node_fs4 = __toESM(require("fs"));
 var import_node_path4 = __toESM(require("path"));
 var import_yaml3 = __toESM(require_dist());
 
@@ -7929,14 +7948,14 @@ var LOCK_FILES = [
 ];
 function fileExists(filePath) {
   try {
-    return import_node_fs3.default.statSync(filePath).isFile();
+    return import_node_fs4.default.statSync(filePath).isFile();
   } catch {
     return false;
   }
 }
 function dirExists(dirPath) {
   try {
-    return import_node_fs3.default.statSync(dirPath).isDirectory();
+    return import_node_fs4.default.statSync(dirPath).isDirectory();
   } catch {
     return false;
   }
@@ -7955,7 +7974,7 @@ function detectProject(cwd = process.cwd()) {
   }
   if (ccConfigPath) {
     try {
-      const raw = import_node_fs3.default.readFileSync(ccConfigPath, "utf-8");
+      const raw = import_node_fs4.default.readFileSync(ccConfigPath, "utf-8");
       if (ccConfigFormat === "json") {
         const parsed = JSON.parse(raw);
         if (typeof parsed.source === "string") ccSource = parsed.source;
@@ -7987,7 +8006,7 @@ function detectProject(cwd = process.cwd()) {
   let bundledFramework = null;
   if (hasPackageJson) {
     try {
-      const pkg = JSON.parse(import_node_fs3.default.readFileSync(pkgPath, "utf-8"));
+      const pkg = JSON.parse(import_node_fs4.default.readFileSync(pkgPath, "utf-8"));
       const allDeps = {
         ...pkg.dependencies,
         ...pkg.devDependencies
@@ -8003,7 +8022,7 @@ function detectProject(cwd = process.cwd()) {
   let postbuildContent = null;
   if (postbuildExists) {
     try {
-      postbuildContent = import_node_fs3.default.readFileSync(postbuildPath, "utf-8");
+      postbuildContent = import_node_fs4.default.readFileSync(postbuildPath, "utf-8");
     } catch {
     }
   }
@@ -8156,7 +8175,7 @@ async function run(argv) {
       process.exit(1);
     }
     const answers2 = {
-      locales: locales2,
+      locales: await resolveLocaleNames(locales2, paths.localesDir),
       defaultLanguage: flags.defaultLanguage ?? rosey.defaultLanguage ?? "en",
       useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
       contentAtRoot: flags.contentAtRoot ?? true,
@@ -8219,13 +8238,14 @@ async function run(argv) {
     flags.buildDir ?? rosey.source ?? ctx.buildDir ?? "dist"
   );
   const roseyDir = await askText("Rosey source directory?", paths.roseyDir);
+  const answerPaths = roseyDir === paths.roseyDir ? paths : resolveRoseyPaths(roseyDir, rosey);
   const answers = {
-    locales,
+    locales: await resolveLocaleNames(locales, answerPaths.localesDir),
     defaultLanguage,
     useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
     contentAtRoot,
     buildDir,
-    ...roseyDir === paths.roseyDir ? paths : resolveRoseyPaths(roseyDir, rosey),
+    ...answerPaths,
     ccSource: ctx.ccSource,
     bundledFramework: ctx.bundledFramework
   };
@@ -8272,15 +8292,15 @@ var import_node_path6 = __toESM(require("path"));
 var import_node_util2 = require("util");
 
 // src/install-client.ts
-var import_node_fs5 = __toESM(require("fs"));
+var import_node_fs6 = __toESM(require("fs"));
 var import_node_path5 = __toESM(require("path"));
 
 // src/build-dir.ts
-var import_node_fs4 = __toESM(require("fs"));
+var import_node_fs5 = __toESM(require("fs"));
 async function assertBuildDir(dir, command) {
   let stat;
   try {
-    stat = await import_node_fs4.default.promises.stat(dir);
+    stat = await import_node_fs5.default.promises.stat(dir);
   } catch {
     throw new Error(
       `Build output directory "${dir}" does not exist. Run ${command} after your site build, not before.`
@@ -8300,16 +8320,16 @@ async function installClient(options) {
   }
   await assertBuildDir(dest, "install-client");
   try {
-    await import_node_fs5.default.promises.access(clientPath, import_node_fs5.default.constants.R_OK);
+    await import_node_fs6.default.promises.access(clientPath, import_node_fs6.default.constants.R_OK);
   } catch {
     throw new Error(
       `Could not read the client bundle at "${clientPath}". Reinstall rosey-cloudcannon-connector.`
     );
   }
   const rccDir = import_node_path5.default.join(dest, "_rcc");
-  await import_node_fs5.default.promises.mkdir(rccDir, { recursive: true });
+  await import_node_fs6.default.promises.mkdir(rccDir, { recursive: true });
   const outPath = import_node_path5.default.join(rccDir, CLIENT_FILENAME);
-  await import_node_fs5.default.promises.copyFile(clientPath, outPath);
+  await import_node_fs6.default.promises.copyFile(clientPath, outPath);
   console.log(`RCC: Wrote client \u2192 ${outPath}`);
   return outPath;
 }
@@ -8350,15 +8370,6 @@ var import_node_util3 = require("util");
 // src/translations.ts
 var import_node_fs7 = __toESM(require("fs"));
 var import_node_path7 = __toESM(require("path"));
-
-// src/locale-file.ts
-var import_node_fs6 = __toESM(require("fs"));
-async function writeLocaleFile(file, entries) {
-  const sorted = Object.fromEntries(
-    Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))
-  );
-  await import_node_fs6.default.promises.writeFile(file, JSON.stringify(sorted, null, 2));
-}
 
 // node_modules/parse5/dist/common/unicode.js
 var UNDEFINED_CODE_POINTS = /* @__PURE__ */ new Set([
@@ -17920,6 +17931,8 @@ async function writeLocales(options) {
       await stripMarkers();
       return;
     }
+  } else {
+    locales = await resolveLocaleNames(locales, localesDir);
   }
   for (const locale of locales) {
     const localePath = import_node_path9.default.join(localesDir, `${locale}.json`);

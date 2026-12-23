@@ -33,6 +33,7 @@ function site(files = {}) {
 	return {
 		run,
 		exists: (file) => fs.existsSync(path.join(root, file)),
+		list: (dir) => fs.readdirSync(path.join(root, dir)),
 		read: (file) => fs.readFileSync(path.join(root, file), "utf-8"),
 	};
 }
@@ -101,3 +102,25 @@ for (const [name, file, text] of [
 		assert.doesNotMatch(stderr, /locales_fr/);
 	});
 }
+
+test("an existing locale file keeps its case, and a new one is lowercase", () => {
+	const { run, read, list } = site({
+		"rosey.yml": "source: dist\nlanguages: [PT-br, en-GB]\n",
+		"rosey/locales/pt-BR.json": "{}",
+	});
+	for (const args of [[], ["--locales", "pt-BR,en-GB,en-gb"]]) {
+		assert.equal(run("write-locales", ...args).status, 0);
+		assert.deepEqual(list("rosey/locales").sort(), [
+			"en-gb.json",
+			"pt-BR.json",
+		]);
+		assert.deepEqual(JSON.parse(read("dist/_rcc/locales.json")).locales, [
+			"pt-BR",
+			"en-gb",
+		]);
+	}
+	assert.equal(run("init", "--yes").status, 0);
+	const config = read("cloudcannon.config.yml");
+	assert.match(config, /locales_pt-BR:\n +path: rosey\/locales\/pt-BR\.json/);
+	assert.match(config, /locales_en-gb:/);
+});

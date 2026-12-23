@@ -74,6 +74,9 @@ copy, and Rosey builds from the old one.
   alone.
 - **JSON CloudCannon configs.** `write-locales` warned that `data_config` entries
   were missing when they were there.
+- **Capitals in locale codes.** `pt-BR` was saved as `pt-br.json` from `--locales`
+  and `pt-BR.json` from the Rosey config. Both now use the existing file, or
+  create a lowercase one. `init` does the same.
 - **YAML in the Rosey config.** A comment after a list item, such as
   `- fr # French`, was read as part of the locale code.
 - **YAML in `init`:**

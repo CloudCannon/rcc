@@ -8898,6 +8898,16 @@ async function collectFieldTranslations(dest, baseKeys, separator = ":") {
 
 // src/locale-file.ts
 import fs3 from "fs";
+async function resolveLocaleNames(locales, localesDir) {
+  const files = await fs3.promises.readdir(localesDir).catch(() => []);
+  const existing = files.filter((file) => file.endsWith(".json")).map((file) => file.slice(0, -".json".length));
+  const names = locales.map((locale) => {
+    if (existing.includes(locale)) return locale;
+    const name = locale.toLowerCase();
+    return existing.find((other) => other.toLowerCase() === name) ?? name;
+  });
+  return [...new Set(names)];
+}
 async function writeLocaleFile(file, entries) {
   const sorted = Object.fromEntries(
     Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))
@@ -8984,6 +8994,8 @@ async function writeLocales(options) {
       await stripMarkers();
       return;
     }
+  } else {
+    locales = await resolveLocaleNames(locales, localesDir);
   }
   for (const locale of locales) {
     const localePath = path2.join(localesDir, `${locale}.json`);

@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { resolveLocaleNames } from "../../locale-file";
 import { resolveRoseyConfig, resolveRoseyPaths } from "../../rosey-config";
 import {
 	buildPostbuildBlock,
@@ -154,7 +155,7 @@ export async function run(argv: string[]): Promise<void> {
 		}
 
 		const answers: WizardAnswers = {
-			locales,
+			locales: await resolveLocaleNames(locales, paths.localesDir),
 			defaultLanguage: flags.defaultLanguage ?? rosey.defaultLanguage ?? "en",
 			useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
 			contentAtRoot: flags.contentAtRoot ?? true,
@@ -231,15 +232,15 @@ export async function run(argv: string[]): Promise<void> {
 
 	const roseyDir = await askText("Rosey source directory?", paths.roseyDir);
 
+	const answerPaths =
+		roseyDir === paths.roseyDir ? paths : resolveRoseyPaths(roseyDir, rosey);
 	const answers: WizardAnswers = {
-		locales,
+		locales: await resolveLocaleNames(locales, answerPaths.localesDir),
 		defaultLanguage,
 		useBuiltinWriteLocales: flags.useBuiltinWriteLocales ?? true,
 		contentAtRoot,
 		buildDir,
-		...(roseyDir === paths.roseyDir
-			? paths
-			: resolveRoseyPaths(roseyDir, rosey)),
+		...answerPaths,
 		ccSource: ctx.ccSource,
 		bundledFramework: ctx.bundledFramework,
 	};
