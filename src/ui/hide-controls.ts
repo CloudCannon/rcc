@@ -23,6 +23,19 @@ export function injectHideControlsStyle(): void {
 	document.head.appendChild(style);
 }
 
+/**
+ * Hide any text editor toolbar still showing, so the idle-container CSS applies
+ * during a switch. CloudCannon shows it again on the next focus.
+ */
+export function hideOpenToolbars(): void {
+	const visible = "ProseMirror-controls--visible";
+	for (const toolbar of document.querySelectorAll(
+		`#cms-controls-wrapper > .${visible}`,
+	)) {
+		toolbar.classList.remove(visible);
+	}
+}
+
 /** Set the active locale on <html>, which activates the control-hiding CSS; null clears it. */
 export function setLocaleControlsHidden(locale: string | null): void {
 	const root = document.documentElement;

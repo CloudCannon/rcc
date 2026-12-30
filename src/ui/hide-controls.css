@@ -30,6 +30,16 @@ html[data-rcc-locale-active]
 	outline: none !important;
 }
 
+/* CloudCannon forces a page layout for every text editor toolbar it creates, and
+   leaves toolbars behind when their editor goes. Hiding the container while it's
+   idle keeps that cheap. Applies in Original too, where CC recreates editors.
+   Anything else in the container, like a snippet menu, keeps it visible. */
+#cms-controls-wrapper:not(
+		:has(> .ProseMirror-controls--visible, > :not(.ProseMirror-controls))
+	) {
+	display: none !important;
+}
+
 /* Outline the translatable regions (cleanClone stripped the markup CC's own
    CSS targets). Reuse CC's --ccve-* highlight vars to match its yellow
    highlighted state; hex fallbacks cover when those vars don't resolve here. */

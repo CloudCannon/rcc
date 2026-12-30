@@ -75,6 +75,10 @@ copy, and Rosey builds from the old one.
   `data-rosey-root` or `data-rosey-ns` in some positions, such as on the
   `data-rosey` element itself, so it looked for a different key from the one Rosey
   generated. It now resolves keys as Rosey does.
+- **Slow locale switches.** On a page with a lot of editable text, each switch took
+  longer than the last, up to 30 seconds or more. CloudCannon leaves text editor
+  toolbars on the page when their editors go, and they slow down creating new ones.
+  The connector now hides their container while no toolbar is showing.
 - **Empty elements** no longer get a yellow outline in the locale view.
 - **`locales` and `base` in the Rosey config.** The commands and `init` only worked
   with a folder named `locales` that had `base.json` beside it. They now use the

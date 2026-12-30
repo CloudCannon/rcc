@@ -35,6 +35,7 @@ import type {
 	TrackedElement,
 } from "./types";
 import {
+	hideOpenToolbars,
 	injectHideControlsStyle,
 	setLocaleControlsHidden,
 } from "./ui/hide-controls";
@@ -178,6 +179,7 @@ function teardownEditors(): void {
 	// Runs at the start of every switch: restores CC's editing chrome. A
 	// real-locale switch re-hides it after the clone swap.
 	setLocaleControlsHidden(null);
+	hideOpenToolbars();
 
 	if (state.reconcileObserver) {
 		state.reconcileObserver.disconnect();

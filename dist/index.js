@@ -743,6 +743,16 @@ html[data-rcc-locale-active]
 	outline: none !important;
 }
 
+/* CloudCannon forces a page layout for every text editor toolbar it creates, and
+   leaves toolbars behind when their editor goes. Hiding the container while it's
+   idle keeps that cheap. Applies in Original too, where CC recreates editors.
+   Anything else in the container, like a snippet menu, keeps it visible. */
+#cms-controls-wrapper:not(
+		:has(> .ProseMirror-controls--visible, > :not(.ProseMirror-controls))
+	) {
+	display: none !important;
+}
+
 /* Outline the translatable regions (cleanClone stripped the markup CC's own
    CSS targets). Reuse CC's --ccve-* highlight vars to match its yellow
    highlighted state; hex fallbacks cover when those vars don't resolve here. */
@@ -803,6 +813,14 @@ function injectHideControlsStyle() {
   style.textContent = `:root { --rcc-stale-accent: ${STALE_ACCENT}; }
 ${hide_controls_default}`;
   document.head.appendChild(style);
+}
+function hideOpenToolbars() {
+  const visible = "ProseMirror-controls--visible";
+  for (const toolbar of document.querySelectorAll(
+    `#cms-controls-wrapper > .${visible}`
+  )) {
+    toolbar.classList.remove(visible);
+  }
 }
 function setLocaleControlsHidden(locale) {
   const root = document.documentElement;
@@ -1460,6 +1478,7 @@ function teardownEditors() {
     `teardownEditors: translationContainer=${!!state.translationContainer}, originalContainer=${!!state.originalContainer}, tracked=${tracked.length}`
   );
   setLocaleControlsHidden(null);
+  hideOpenToolbars();
   if (state.reconcileObserver) {
     state.reconcileObserver.disconnect();
     state.reconcileObserver = null;
