@@ -8,7 +8,7 @@ The connector auto-detects all `data-rosey` tagged elements on the page, injects
 
 ## Prerequisites
 
-- A static site built with any SSG (Astro, Hugo, Eleventy, Jekyll, etc.) hosted on [CloudCannon](https://cloudcannon.com/)
+- A static site built with any SSG (Astro, Hugo, Eleventy, Jekyll, etc.) on [CloudCannon](https://cloudcannon.com/)
 - [Rosey](https://rosey.app/) v2 generating `base.json` from your built site
 - Translatable elements tagged with `data-rosey` attributes
 - CloudCannon Visual Editor enabled
@@ -69,7 +69,6 @@ See the [init CLI reference](https://rosey.cc/docs/init/) for all the flags. To 
 
 ## Data Attributes
 
-
 | Attribute                    | Where                 | Purpose                                                                                          |
 | ---------------------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
 | `data-rosey="{key}"`         | Translatable elements | Rosey translation key                                                                            |
@@ -79,7 +78,6 @@ See the [init CLI reference](https://rosey.cc/docs/init/) for all the flags. To 
 | `data-rcc`                   | Container element     | Set the snapshot boundary — use to include nav/footer in locale switching (defaults to `<main>`) |
 | `data-rcc-exclude="de,es"`   | Container element     | Hide locales from the switcher on this page                                                      |
 | `data-rcc-verbose`           | Any element           | Enable verbose console logging                                                                   |
-
 
 The connector sets these itself while a translation is showing. Use them for styling only — see [Styling the locale view](https://rosey.cc/docs/configuration/#styling-the-locale-view).
 
