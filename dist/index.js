@@ -286,14 +286,6 @@ var state = {
   staleCount: 0
 };
 
-// src/theme.ts
-var CC_BLUE = "#034ad8";
-var CC_BLUE_DARK = "#0239a8";
-var CC_BLUE_TINT = "rgba(3, 74, 216, 0.08)";
-var STALE_ACCENT = "#334155";
-var STALE_TEXT = "#475569";
-var SLATE_HOVER = "#f1f5f9";
-
 // src/stale.ts
 function updateStaleBadge() {
   const badge = document.getElementById("rcc-stale-badge");
@@ -390,18 +382,7 @@ function renderInlineDiff(container, oldText, newText) {
     if (idx > 0) container.appendChild(document.createTextNode(" "));
     const span = document.createElement("span");
     span.textContent = run.words.join(" ");
-    if (run.type === "added") {
-      Object.assign(span.style, {
-        color: "#15803d",
-        background: "#dcfce7",
-        borderRadius: "2px"
-      });
-    } else if (run.type === "removed") {
-      Object.assign(span.style, {
-        color: "#9ca3af",
-        textDecoration: "line-through"
-      });
-    }
+    if (run.type !== "equal") span.className = `rcc-${run.type}`;
     container.appendChild(span);
   });
 }
@@ -429,13 +410,8 @@ function showCaughtUp(panel) {
   if (list) {
     list.innerHTML = "";
     const done = document.createElement("div");
+    done.className = "rcc-caught-up";
     done.textContent = "\u2713 Nothing needs review";
-    Object.assign(done.style, {
-      padding: "8px",
-      fontSize: "12px",
-      color: "#64748b",
-      textAlign: "left"
-    });
     list.appendChild(done);
   }
   const resolveAll = panel.querySelector("[data-rcc-resolve-all]");
@@ -452,8 +428,7 @@ function syncStaleChrome(count, panel) {
   if (count === 0) {
     if (submenu) {
       submenu.style.display = "none";
-      const ch = submenu.querySelector("[data-rcc-stale-chevron]");
-      if (ch) ch.style.transform = "rotate(0deg)";
+      submenu.setAttribute("aria-expanded", "false");
     }
     if (panel && !caughtUpTimer) {
       if (panel.style.display !== "none") showCaughtUp(panel);
@@ -486,8 +461,7 @@ function syncStaleList() {
   for (const sub of allSubmenus) {
     if (sub.dataset.rccStaleSubmenu !== state.currentLocale) {
       sub.style.display = "none";
-      const ch = sub.querySelector("[data-rcc-stale-chevron]");
-      if (ch) ch.style.transform = "rotate(0deg)";
+      sub.setAttribute("aria-expanded", "false");
     }
   }
   if (!state.currentLocale) {
@@ -525,47 +499,14 @@ function buildStaleRow(t) {
     48
   );
   const itemWrap = document.createElement("div");
-  Object.assign(itemWrap.style, {
-    display: "flex",
-    flexDirection: "column",
-    borderRadius: "4px"
-  });
+  itemWrap.className = "rcc-stale-item";
   const row = document.createElement("div");
-  Object.assign(row.style, {
-    display: "flex",
-    alignItems: "stretch",
-    borderRadius: "4px",
-    transition: "background 0.15s"
-  });
-  row.addEventListener("mouseenter", () => {
-    row.style.background = SLATE_HOVER;
-  });
-  row.addEventListener("mouseleave", () => {
-    row.style.background = "transparent";
-  });
+  row.className = "rcc-stale-row";
   const scrollBtn = document.createElement("button");
   scrollBtn.type = "button";
   scrollBtn.setAttribute("aria-label", `Go to \u201C${textPreview}\u201D`);
-  Object.assign(scrollBtn.style, {
-    display: "flex",
-    alignItems: "center",
-    flex: "1",
-    minWidth: "0",
-    padding: "7px 8px",
-    border: "none",
-    cursor: "pointer",
-    fontSize: "12px",
-    textAlign: "left",
-    background: "transparent",
-    color: "#1e293b",
-    fontFamily: "system-ui, sans-serif"
-  });
+  scrollBtn.className = "rcc-stale-goto";
   const preview = document.createElement("span");
-  Object.assign(preview.style, {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap"
-  });
   preview.textContent = textPreview;
   scrollBtn.appendChild(preview);
   scrollBtn.addEventListener("click", () => {
@@ -576,80 +517,32 @@ function buildStaleRow(t) {
   resolveBtn.type = "button";
   resolveBtn.title = "Mark as reviewed";
   resolveBtn.setAttribute("aria-label", "Mark as reviewed");
-  Object.assign(resolveBtn.style, {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "0 8px",
-    border: "none",
-    borderRadius: "4px",
-    cursor: "pointer",
-    background: "transparent",
-    // Dark enough to read as a control, not decoration.
-    color: "#94a3b8",
-    transition: "color 0.15s, background 0.15s",
-    flexShrink: "0"
-  });
+  resolveBtn.className = "rcc-stale-resolve";
   resolveBtn.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5 L4.5 9 L10 3"/></svg>';
-  const resolveHi = () => {
-    resolveBtn.style.color = CC_BLUE;
-    resolveBtn.style.background = CC_BLUE_TINT;
-  };
-  const resolveLo = () => {
-    resolveBtn.style.color = "#94a3b8";
-    resolveBtn.style.background = "transparent";
-  };
-  resolveBtn.addEventListener("mouseenter", resolveHi);
-  resolveBtn.addEventListener("mouseleave", resolveLo);
-  resolveBtn.addEventListener("focus", resolveHi);
-  resolveBtn.addEventListener("blur", resolveLo);
   resolveBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     if (state.activeFile) resolveStale(t, state.activeFile);
   });
   const diff = document.createElement("div");
-  Object.assign(diff.style, {
-    display: "none",
-    padding: "0 8px 8px",
-    fontSize: "11px",
-    lineHeight: "1.5",
-    wordBreak: "break-word"
-  });
+  diff.className = "rcc-stale-diff";
+  diff.style.display = "none";
   const expandBtn = document.createElement("button");
   expandBtn.type = "button";
   expandBtn.setAttribute("aria-label", "Show what changed");
   expandBtn.setAttribute("aria-expanded", "false");
-  Object.assign(expandBtn.style, {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "0 4px",
-    border: "none",
-    background: "transparent",
-    color: "#94a3b8",
-    cursor: "pointer",
-    flexShrink: "0",
-    transition: "transform 0.15s"
-  });
+  expandBtn.className = "rcc-stale-expand";
   expandBtn.innerHTML = '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2 L8 6 L4 10"/></svg>';
   let diffBuilt = false;
   expandBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     const open = diff.style.display === "none";
     diff.style.display = open ? "block" : "none";
-    expandBtn.style.transform = open ? "rotate(90deg)" : "rotate(0deg)";
     expandBtn.setAttribute("aria-expanded", String(open));
     if (open && !diffBuilt) {
       diffBuilt = true;
       const label = document.createElement("div");
       label.textContent = "Source change";
-      Object.assign(label.style, {
-        fontSize: "9px",
-        textTransform: "uppercase",
-        letterSpacing: "0.05em",
-        color: "#9ca3af",
-        marginBottom: "3px"
-      });
+      label.className = "rcc-stale-diff-label";
       diff.appendChild(label);
       renderInlineDiff(
         diff,
@@ -708,6 +601,21 @@ function resolveStale(t, file) {
   t.localeOriginal = current;
   t.baseOriginal = current;
   unmarkStaleElement(t);
+}
+
+// src/ui/hide-controls.ts
+function hideOpenToolbars() {
+  const visible = "ProseMirror-controls--visible";
+  for (const toolbar of document.querySelectorAll(
+    `#cms-controls-wrapper > .${visible}`
+  )) {
+    toolbar.classList.remove(visible);
+  }
+}
+function setLocaleControlsHidden(locale) {
+  const root = document.documentElement;
+  if (locale) root.setAttribute("data-rcc-locale-active", locale);
+  else root.removeAttribute("data-rcc-locale-active");
 }
 
 // src/ui/hide-controls.css
@@ -804,34 +712,493 @@ html[data-rcc-locale-active] [data-rcc-translation-root] :is(li, dd, dt) > p {
 }
 `;
 
-// src/ui/hide-controls.ts
-var STYLE_ID = "rcc-hide-controls";
-function injectHideControlsStyle() {
+// src/ui/switcher.css
+var switcher_default = `/* biome-ignore-all lint/complexity/noImportantStyles: has to beat the site's own styles */
+
+/* Every rule starts with one of the switcher's IDs and uses !important, so site
+   styles can't get in. The exceptions are properties an animation or the script
+   changes, because !important would override those too: display, position
+   offsets, transform and opacity. */
+
+/* Clears what a broad site rule, such as one on div or button, would add. The
+   rules below win over it. SVGs are sized by their own attributes. */
+#rcc-locale-switcher,
+#rcc-locale-popover,
+#rcc-stale-panel,
+:is(#rcc-locale-switcher, #rcc-locale-popover, #rcc-stale-panel)
+	:where(:not(svg, svg *)) {
+	width: auto !important;
+	min-width: auto !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: none !important;
+	font-weight: inherit !important;
+	letter-spacing: normal !important;
+	text-transform: none !important;
+}
+
+:is(#rcc-locale-switcher, #rcc-locale-popover, #rcc-stale-panel)
+	:where(:not(svg, svg *)) {
+	color: inherit !important;
+	font-size: inherit !important;
+	text-align: inherit !important;
+}
+
+/* --- Button ------------------------------------------------------------- */
+
+#rcc-locale-switcher {
+	position: fixed !important;
+	z-index: 999999 !important;
+	width: 48px !important;
+	height: 48px !important;
+	border-radius: 50% !important;
+	cursor: pointer !important;
+	user-select: none !important;
+	touch-action: none !important;
+	font-family: system-ui, sans-serif !important;
+}
+
+#rcc-locale-switcher.rcc-dragging {
+	cursor: grabbing !important;
+}
+
+/* Everything visible sits on the face. Motion scales the face and not the
+   button, whose measured box places the popover and the drag. */
+#rcc-fab-face {
+	position: absolute !important;
+	inset: 0 !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	border-radius: 50% !important;
+	background: #ffffff !important;
+	box-shadow:
+		0 2px 12px rgba(0, 0, 0, 0.15),
+		0 1px 3px rgba(0, 0, 0, 0.1) !important;
+	transition: box-shadow 0.2s !important;
+}
+
+#rcc-locale-switcher:active #rcc-fab-face {
+	box-shadow:
+		0 4px 20px rgba(0, 0, 0, 0.2),
+		0 2px 6px rgba(0, 0, 0, 0.12) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#rcc-fab-face {
+		transition:
+			box-shadow 0.2s,
+			transform 0.15s ease-out !important;
+	}
+
+	#rcc-locale-switcher:hover #rcc-fab-face {
+		transform: translateY(-1px) scale(1.05);
+	}
+
+	#rcc-locale-switcher:active:not(.rcc-dragging) #rcc-fab-face {
+		transform: scale(0.93);
+	}
+}
+
+#rcc-fab-icon {
+	display: flex !important;
+	color: var(--rcc-blue) !important;
+}
+
+/* Rings around the button: a grey track and two blue arcs while a locale loads,
+   and a full blue ring when it's ready. */
+#rcc-fab-spinner,
+#rcc-fab-ready {
+	position: absolute !important;
+	inset: -4px !important;
+	box-sizing: border-box !important;
+	border-radius: 50% !important;
+	pointer-events: none !important;
+}
+
+#rcc-fab-ready {
+	border: 3px solid var(--rcc-blue) !important;
+	opacity: 0;
+}
+
+#rcc-fab-spinner > div {
+	position: absolute !important;
+	inset: 0 !important;
+	box-sizing: border-box !important;
+	border: 3px solid transparent !important;
+	border-radius: 50% !important;
+}
+
+#rcc-fab-spinner > .rcc-track {
+	border-color: #dbe3ec !important;
+}
+
+#rcc-fab-spinner > .rcc-arc {
+	border-top-color: var(--rcc-blue) !important;
+}
+
+/* Locale code top right, stale count bottom left, clear of the caret. */
+#rcc-fab-badge,
+#rcc-stale-badge {
+	position: absolute !important;
+	align-items: center !important;
+	justify-content: center !important;
+	min-width: 16px !important;
+	padding: 3px 5px !important;
+	border-radius: 8px !important;
+	color: #ffffff !important;
+	font-size: 9px !important;
+	font-weight: 700 !important;
+	line-height: 1 !important;
+	text-align: center !important;
+	pointer-events: none !important;
+}
+
+#rcc-fab-badge {
+	top: -4px !important;
+	right: -4px !important;
+	background: var(--rcc-blue) !important;
+}
+
+#rcc-stale-badge {
+	bottom: -4px !important;
+	left: -4px !important;
+	background: var(--rcc-stale-accent) !important;
+}
+
+#rcc-fab-caret {
+	position: absolute !important;
+	right: -1px !important;
+	bottom: -1px !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	width: 16px !important;
+	height: 16px !important;
+	border: 1px solid #e2e8f0 !important;
+	border-radius: 50% !important;
+	background: #ffffff !important;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+	color: #64748b !important;
+	transition: transform 0.2s !important;
+}
+
+#rcc-locale-switcher[aria-expanded="true"] #rcc-fab-caret {
+	transform: rotate(180deg);
+}
+
+/* Text only screen readers get. */
+#rcc-stale-status,
+#rcc-switch-status {
+	position: absolute !important;
+	width: 1px !important;
+	height: 1px !important;
+	margin: -1px !important;
+	padding: 0 !important;
+	overflow: hidden !important;
+	border: 0 !important;
+	clip: rect(0 0 0 0) !important;
+	white-space: nowrap !important;
+}
+
+/* --- Cards: the locale menu and the stale panel -------------------------- */
+
+#rcc-locale-popover,
+#rcc-stale-panel {
+	position: fixed !important;
+	flex-direction: column !important;
+	gap: 4px !important;
+	padding: 8px !important;
+	border-radius: 10px !important;
+	background: #ffffff !important;
+	box-shadow:
+		0 4px 24px rgba(0, 0, 0, 0.12),
+		0 1px 4px rgba(0, 0, 0, 0.08) !important;
+	color: #1e293b !important;
+	font-family: system-ui, sans-serif !important;
+	font-size: 13px !important;
+	font-weight: 400 !important;
+	text-align: start !important;
+}
+
+#rcc-locale-popover {
+	z-index: 999998 !important;
+	min-width: 120px !important;
+}
+
+#rcc-stale-panel {
+	z-index: 999997 !important;
+	min-width: 200px !important;
+	max-width: 260px !important;
+	border-top: 3px solid var(--rcc-stale-accent) !important;
+}
+
+#rcc-locale-popover > .rcc-heading,
+#rcc-stale-panel > .rcc-heading {
+	padding: 4px 8px 2px !important;
+	color: #6b7280 !important;
+	font-size: 11px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.05em !important;
+	text-transform: uppercase !important;
+}
+
+#rcc-stale-panel > .rcc-heading {
+	color: var(--rcc-stale-text) !important;
+}
+
+/* --- Locale menu --------------------------------------------------------- */
+
+/* A rotated square, so it picks up the card's exact background. */
+#rcc-popover-pointer {
+	position: absolute !important;
+	width: 10px !important;
+	height: 10px !important;
+	border-radius: 2px !important;
+	background: #ffffff !important;
+	transform: rotate(45deg) !important;
+}
+
+#rcc-locale-popover .rcc-locale {
+	display: block !important;
+	width: 100% !important;
+	padding: 8px 12px !important;
+	border: none !important;
+	border-radius: 6px !important;
+	background: #f1f5f9 !important;
+	color: #1e293b !important;
+	cursor: pointer !important;
+	font-size: 13px !important;
+	font-weight: 400 !important;
+	text-align: left !important;
+	transition:
+		background 0.15s,
+		color 0.15s !important;
+}
+
+#rcc-locale-popover .rcc-locale:hover {
+	background: #e2e8f0 !important;
+}
+
+#rcc-locale-popover .rcc-locale[aria-disabled="true"] {
+	background: #f1f5f9 !important;
+	cursor: not-allowed !important;
+	opacity: 0.5 !important;
+}
+
+#rcc-locale-popover .rcc-locale[aria-current="true"] {
+	background: var(--rcc-blue) !important;
+	color: #ffffff !important;
+	font-weight: 600 !important;
+}
+
+#rcc-locale-popover .rcc-stale-toggle {
+	align-items: center !important;
+	gap: 4px !important;
+	width: 100% !important;
+	padding: 4px 12px 2px !important;
+	border: none !important;
+	background: transparent !important;
+	color: var(--rcc-stale-text) !important;
+	cursor: pointer !important;
+	font-family: system-ui, sans-serif !important;
+	font-size: 10px !important;
+	text-align: left !important;
+	user-select: none !important;
+}
+
+#rcc-locale-popover .rcc-stale-chevron {
+	display: inline-flex !important;
+	line-height: 1 !important;
+	transition: transform 0.2s !important;
+}
+
+#rcc-locale-popover .rcc-stale-toggle[aria-expanded="true"] .rcc-stale-chevron {
+	transform: rotate(90deg);
+}
+
+#rcc-locale-popover .rcc-stale-count {
+	font-weight: 600 !important;
+	letter-spacing: 0.03em !important;
+}
+
+/* --- Stale panel ---------------------------------------------------------- */
+
+#rcc-stale-panel > .rcc-stale-items {
+	display: flex !important;
+	flex-direction: column !important;
+	gap: 1px !important;
+	max-height: 240px !important;
+	overflow-y: auto !important;
+}
+
+#rcc-stale-panel .rcc-stale-item {
+	display: flex !important;
+	flex-direction: column !important;
+	border-radius: 4px !important;
+}
+
+#rcc-stale-panel .rcc-stale-row {
+	display: flex !important;
+	align-items: stretch !important;
+	border-radius: 4px !important;
+	transition: background 0.15s !important;
+}
+
+#rcc-stale-panel .rcc-stale-row:hover {
+	background: #f1f5f9 !important;
+}
+
+#rcc-stale-panel .rcc-stale-goto {
+	display: flex !important;
+	flex: 1 !important;
+	align-items: center !important;
+	min-width: 0 !important;
+	padding: 7px 8px !important;
+	border: none !important;
+	background: transparent !important;
+	color: #1e293b !important;
+	cursor: pointer !important;
+	font-family: system-ui, sans-serif !important;
+	font-size: 12px !important;
+	text-align: left !important;
+}
+
+#rcc-stale-panel .rcc-stale-goto > span {
+	overflow: hidden !important;
+	text-overflow: ellipsis !important;
+	white-space: nowrap !important;
+}
+
+/* Grey dark enough to read as a control, not decoration. */
+#rcc-stale-panel .rcc-stale-expand,
+#rcc-stale-panel .rcc-stale-resolve {
+	display: flex !important;
+	flex-shrink: 0 !important;
+	align-items: center !important;
+	justify-content: center !important;
+	border: none !important;
+	background: transparent !important;
+	color: #94a3b8 !important;
+	cursor: pointer !important;
+}
+
+#rcc-stale-panel .rcc-stale-expand {
+	padding: 0 4px !important;
+	transition: transform 0.15s !important;
+}
+
+#rcc-stale-panel .rcc-stale-expand[aria-expanded="true"] {
+	transform: rotate(90deg);
+}
+
+#rcc-stale-panel .rcc-stale-resolve {
+	padding: 0 8px !important;
+	border-radius: 4px !important;
+	transition:
+		color 0.15s,
+		background 0.15s !important;
+}
+
+#rcc-stale-panel .rcc-stale-resolve:is(:hover, :focus) {
+	background: var(--rcc-blue-tint) !important;
+	color: var(--rcc-blue) !important;
+}
+
+/* What changed in the source: added words green, removed ones struck through. */
+#rcc-stale-panel .rcc-stale-diff {
+	padding: 0 8px 8px !important;
+	font-size: 11px !important;
+	line-height: 1.5 !important;
+	word-break: break-word !important;
+}
+
+#rcc-stale-panel .rcc-stale-diff-label {
+	margin-bottom: 3px !important;
+	color: #9ca3af !important;
+	font-size: 9px !important;
+	letter-spacing: 0.05em !important;
+	text-transform: uppercase !important;
+}
+
+#rcc-stale-panel .rcc-added {
+	border-radius: 2px !important;
+	background: #dcfce7 !important;
+	color: #15803d !important;
+}
+
+#rcc-stale-panel .rcc-removed {
+	color: #9ca3af !important;
+	text-decoration: line-through !important;
+}
+
+#rcc-stale-panel .rcc-caught-up {
+	padding: 8px !important;
+	color: #64748b !important;
+	font-size: 12px !important;
+	text-align: left !important;
+}
+
+#rcc-stale-panel > .rcc-resolve-all {
+	width: 100% !important;
+	margin-top: 4px !important;
+	padding: 6px 10px !important;
+	border: none !important;
+	border-radius: 5px !important;
+	background: var(--rcc-blue) !important;
+	color: #ffffff !important;
+	cursor: pointer !important;
+	font-family: system-ui, sans-serif !important;
+	font-size: 11px !important;
+	font-weight: 600 !important;
+	text-align: center !important;
+	transition: background 0.15s !important;
+}
+
+#rcc-stale-panel > .rcc-resolve-all:hover {
+	background: var(--rcc-blue-dark) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#rcc-fab-caret,
+	#rcc-locale-popover .rcc-stale-chevron,
+	#rcc-stale-panel .rcc-stale-expand {
+		transition: none !important;
+	}
+}
+`;
+
+// src/ui/theme.css
+var theme_default = '/* Shared by the switcher and the markings on the page. */\n:root {\n	/* CloudCannon brand blue. Reserved for actions and the active locale. */\n	--rcc-blue: #034ad8;\n	--rcc-blue-dark: #0239a8;\n	/* Hover on blue-actioned controls. */\n	--rcc-blue-tint: rgba(3, 74, 216, 0.08);\n	/* Stale is neutral slate rather than a warning colour: out-of-date is a\n	   status, and the only action in that panel is the blue "Mark all as\n	   reviewed". */\n	--rcc-stale-accent: #334155;\n	--rcc-stale-text: #475569;\n}\n';
+
+// src/ui/styles.ts
+var STYLE_ID = "rcc-styles";
+function injectStyles() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = `:root { --rcc-stale-accent: ${STALE_ACCENT}; }
-${hide_controls_default}`;
+  style.textContent = [theme_default, hide_controls_default, switcher_default].join("\n");
   document.head.appendChild(style);
 }
-function hideOpenToolbars() {
-  const visible = "ProseMirror-controls--visible";
-  for (const toolbar of document.querySelectorAll(
-    `#cms-controls-wrapper > .${visible}`
-  )) {
-    toolbar.classList.remove(visible);
+
+// src/ui/motion.ts
+function prefersReducedMotion() {
+  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+function stopMotion(el) {
+  for (const animation of el.getAnimations()) {
+    if (!(animation instanceof CSSTransition)) animation.cancel();
   }
 }
-function setLocaleControlsHidden(locale) {
-  const root = document.documentElement;
-  if (locale) root.setAttribute("data-rcc-locale-active", locale);
-  else root.removeAttribute("data-rcc-locale-active");
+function animate(el, keyframes, options) {
+  stopMotion(el);
+  return prefersReducedMotion() ? null : el.animate(keyframes, options);
 }
 
 // src/ui/switcher.ts
-var FAB_SIZE = 48;
 var FAB_STORAGE_KEY = "rcc-fab-position";
-var POINTER_SIZE = 10;
 var CHEVRON_DOWN = [
   '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="8" height="8" viewBox="0 0 8 8"',
   ' fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">',
@@ -840,7 +1207,7 @@ var CHEVRON_DOWN = [
 ].join("");
 var TRANSLATE_ICON = [
   '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"',
-  ` fill="none" stroke="${CC_BLUE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`,
+  ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
   '<path d="M4 5h8"/><path d="M8 5V3"/>',
   '<path d="M4.5 5c1 4 4 8 7.5 10"/><path d="M12 5c-1 3-3 6-7.5 10"/>',
   '<path d="M14.5 19l2.5-6 2.5 6"/><path d="M15.5 17h3"/>',
@@ -855,11 +1222,6 @@ function updateButtonStates() {
   );
   for (const btn of buttons) {
     const isActive = isActiveLocale(btn);
-    Object.assign(btn.style, {
-      background: isActive ? CC_BLUE : "#f1f5f9",
-      color: isActive ? "#ffffff" : "#1e293b",
-      fontWeight: isActive ? "600" : "400"
-    });
     if (isActive) btn.setAttribute("aria-current", "true");
     else btn.removeAttribute("aria-current");
   }
@@ -871,12 +1233,133 @@ function updateButtonStates() {
   const badge = document.getElementById("rcc-fab-badge");
   if (badge) {
     if (state.currentLocale) {
-      badge.textContent = state.currentLocale.toUpperCase();
+      const label = state.currentLocale.toUpperCase();
+      const changed = badge.textContent !== label || badge.style.display === "none";
+      badge.textContent = label;
       badge.style.display = "flex";
+      if (changed) {
+        animate(
+          badge,
+          [
+            { transform: "scale(0.4)" },
+            { transform: "scale(1.2)", offset: 0.6 },
+            { transform: "scale(1)" }
+          ],
+          { duration: 260, easing: "ease-out" }
+        );
+      }
     } else {
       badge.style.display = "none";
     }
   }
+}
+function languageName(locale) {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? locale;
+  } catch {
+    return locale.toUpperCase();
+  }
+}
+var SPIN_MS = 1400;
+var READY_MS = 600;
+var READY_COVERED = 0.25;
+function setSpinning(spinning) {
+  const spinner = document.getElementById("rcc-fab-spinner");
+  const icon = document.getElementById("rcc-fab-icon");
+  if (!spinner || !icon) return;
+  const arcs = spinner.querySelectorAll(".rcc-arc");
+  for (const el of [spinner, icon, ...arcs]) stopMotion(el);
+  spinner.style.display = spinning ? "block" : "none";
+  if (!spinning) return;
+  const forever = Number.POSITIVE_INFINITY;
+  if (prefersReducedMotion()) {
+    spinner.animate(
+      { opacity: [1, 0.4, 1] },
+      { duration: 2e3, iterations: forever }
+    );
+    return;
+  }
+  spinner.animate(
+    { transform: ["rotate(0deg)", "rotate(360deg)"] },
+    { duration: SPIN_MS, iterations: forever }
+  );
+  const swing = {
+    duration: SPIN_MS / 2,
+    iterations: forever,
+    direction: "alternate",
+    easing: "ease-in-out"
+  };
+  arcs.forEach((arc, i) => {
+    const angle = i === 0 ? -42 : 42;
+    arc.animate({ transform: ["rotate(0deg)", `rotate(${angle}deg)`] }, swing);
+  });
+  icon.animate(
+    { transform: ["rotate(-5deg)", "rotate(5deg)"] },
+    { ...swing, duration: SPIN_MS }
+  );
+}
+function playReady() {
+  const ring = document.getElementById("rcc-fab-ready");
+  const face = document.getElementById("rcc-fab-face");
+  if (!ring || !face) return;
+  animate(
+    ring,
+    [
+      { opacity: 0, transform: "scale(1)" },
+      { opacity: 1, transform: "scale(1)", offset: READY_COVERED },
+      { opacity: 1, transform: "scale(1.04)", offset: 0.45 },
+      { opacity: 0, transform: "scale(1.3)" }
+    ],
+    { duration: READY_MS }
+  );
+  animate(
+    face,
+    [
+      { transform: "scale(1)" },
+      { transform: "scale(1.12)", offset: 0.4 },
+      { transform: "scale(0.97)", offset: 0.7 },
+      { transform: "scale(1)" }
+    ],
+    { duration: 420, easing: "ease-out" }
+  );
+}
+function setBusy(locale) {
+  const busy = locale !== null;
+  document.getElementById("rcc-locale-switcher")?.setAttribute("aria-busy", String(busy));
+  const buttons = document.querySelectorAll(
+    "#rcc-locale-popover button[data-locale]"
+  );
+  for (const btn of buttons) {
+    btn.setAttribute("aria-disabled", String(busy));
+  }
+  const status = document.getElementById("rcc-switch-status");
+  if (status) {
+    status.textContent = busy ? `Loading ${languageName(locale)}` : "";
+  }
+}
+function startSwitcherBusy(locale) {
+  const ring = document.getElementById("rcc-fab-ready");
+  if (ring) stopMotion(ring);
+  setBusy(locale);
+  setSpinning(true);
+}
+function endSwitcherBusy(ready) {
+  setBusy(null);
+  if (!ready || prefersReducedMotion()) {
+    setSpinning(false);
+    return;
+  }
+  playReady();
+  setTimeout(() => {
+    if (!state.switchInProgress) setSpinning(false);
+  }, READY_MS * READY_COVERED);
+}
+function createLiveRegion(id) {
+  const region = document.createElement("div");
+  region.id = id;
+  region.setAttribute("role", "status");
+  region.setAttribute("aria-live", "polite");
+  return region;
 }
 function injectSwitcher(locales, onSelect) {
   const fab = document.createElement("div");
@@ -894,25 +1377,6 @@ function injectSwitcher(locales, onSelect) {
       return null;
     }
   })();
-  Object.assign(fab.style, {
-    position: "fixed",
-    zIndex: "999999",
-    width: `${FAB_SIZE}px`,
-    height: `${FAB_SIZE}px`,
-    borderRadius: "50%",
-    background: "#ffffff",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    boxShadow: "0 2px 12px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.1)",
-    // Primary action is click-to-open, so read as a button. Switches to
-    // "grabbing" only once a drag actually starts (see pointermove).
-    cursor: "pointer",
-    userSelect: "none",
-    touchAction: "none",
-    transition: "box-shadow 0.2s",
-    fontFamily: "system-ui, sans-serif"
-  });
   if (savedPos) {
     fab.style.top = `${savedPos.top}px`;
     fab.style.left = `${savedPos.left}px`;
@@ -920,155 +1384,61 @@ function injectSwitcher(locales, onSelect) {
     fab.style.bottom = "20px";
     fab.style.right = "20px";
   }
-  fab.innerHTML = TRANSLATE_ICON;
+  const face = document.createElement("div");
+  face.id = "rcc-fab-face";
+  fab.appendChild(face);
+  const icon = document.createElement("div");
+  icon.id = "rcc-fab-icon";
+  icon.innerHTML = TRANSLATE_ICON;
+  face.appendChild(icon);
+  const spinner = document.createElement("div");
+  spinner.id = "rcc-fab-spinner";
+  spinner.setAttribute("aria-hidden", "true");
+  spinner.style.display = "none";
+  for (const name of ["rcc-track", "rcc-arc", "rcc-arc"]) {
+    const ring = document.createElement("div");
+    ring.className = name;
+    spinner.appendChild(ring);
+  }
+  face.appendChild(spinner);
+  const ready = document.createElement("div");
+  ready.id = "rcc-fab-ready";
+  ready.setAttribute("aria-hidden", "true");
+  face.appendChild(ready);
   const badge = document.createElement("div");
   badge.id = "rcc-fab-badge";
   badge.setAttribute("aria-hidden", "true");
-  Object.assign(badge.style, {
-    position: "absolute",
-    top: "-4px",
-    right: "-4px",
-    background: CC_BLUE,
-    color: "#ffffff",
-    fontSize: "9px",
-    fontWeight: "700",
-    lineHeight: "1",
-    padding: "3px 5px",
-    borderRadius: "8px",
-    display: "none",
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: "16px",
-    textAlign: "center",
-    pointerEvents: "none"
-  });
-  fab.appendChild(badge);
+  badge.style.display = "none";
+  face.appendChild(badge);
   const caret = document.createElement("div");
   caret.id = "rcc-fab-caret";
   caret.setAttribute("aria-hidden", "true");
-  Object.assign(caret.style, {
-    position: "absolute",
-    bottom: "-1px",
-    right: "-1px",
-    width: "16px",
-    height: "16px",
-    borderRadius: "50%",
-    background: "#ffffff",
-    border: "1px solid #e2e8f0",
-    boxShadow: "0 1px 3px rgba(0,0,0,0.12)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#64748b",
-    transition: "transform 0.2s"
-  });
   caret.innerHTML = CHEVRON_DOWN;
-  fab.appendChild(caret);
+  face.appendChild(caret);
   const staleBadge = document.createElement("div");
   staleBadge.id = "rcc-stale-badge";
   staleBadge.setAttribute("aria-hidden", "true");
-  Object.assign(staleBadge.style, {
-    position: "absolute",
-    bottom: "-4px",
-    left: "-4px",
-    background: STALE_ACCENT,
-    color: "#ffffff",
-    fontSize: "9px",
-    fontWeight: "700",
-    lineHeight: "1",
-    padding: "3px 5px",
-    borderRadius: "8px",
-    display: "none",
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: "16px",
-    textAlign: "center",
-    pointerEvents: "none"
-  });
-  fab.appendChild(staleBadge);
-  const staleStatus = document.createElement("div");
-  staleStatus.id = "rcc-stale-status";
-  staleStatus.setAttribute("role", "status");
-  staleStatus.setAttribute("aria-live", "polite");
-  Object.assign(staleStatus.style, {
-    position: "absolute",
-    width: "1px",
-    height: "1px",
-    padding: "0",
-    margin: "-1px",
-    overflow: "hidden",
-    clip: "rect(0 0 0 0)",
-    whiteSpace: "nowrap",
-    border: "0"
-  });
+  staleBadge.style.display = "none";
+  face.appendChild(staleBadge);
+  const staleStatus = createLiveRegion("rcc-stale-status");
   fab.appendChild(staleStatus);
   const popover = document.createElement("div");
   popover.id = "rcc-locale-popover";
-  Object.assign(popover.style, {
-    position: "fixed",
-    zIndex: "999998",
-    background: "#ffffff",
-    borderRadius: "10px",
-    padding: "8px",
-    boxShadow: "0 4px 24px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08)",
-    display: "none",
-    flexDirection: "column",
-    gap: "4px",
-    fontFamily: "system-ui, sans-serif",
-    fontSize: "13px",
-    minWidth: "120px"
-  });
+  popover.style.display = "none";
   const pointer = document.createElement("div");
+  pointer.id = "rcc-popover-pointer";
   pointer.setAttribute("aria-hidden", "true");
-  Object.assign(pointer.style, {
-    position: "absolute",
-    width: `${POINTER_SIZE}px`,
-    height: `${POINTER_SIZE}px`,
-    background: "#ffffff",
-    borderRadius: "2px",
-    transform: "rotate(45deg)"
-  });
   popover.appendChild(pointer);
   const header = document.createElement("div");
-  Object.assign(header.style, {
-    fontWeight: "600",
-    fontSize: "11px",
-    color: "#6b7280",
-    textTransform: "uppercase",
-    letterSpacing: "0.05em",
-    padding: "4px 8px 2px"
-  });
+  header.className = "rcc-heading";
   header.textContent = "Locale";
   popover.appendChild(header);
   function makeLocaleButton(label, locale) {
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.className = "rcc-locale";
     btn.textContent = label;
     btn.dataset.locale = locale ?? "";
-    Object.assign(btn.style, {
-      display: "block",
-      width: "100%",
-      padding: "8px 12px",
-      border: "none",
-      borderRadius: "6px",
-      cursor: "pointer",
-      fontSize: "13px",
-      textAlign: "left",
-      transition: "background 0.15s, color 0.15s",
-      background: "#f1f5f9",
-      color: "#1e293b",
-      fontWeight: "400"
-    });
-    btn.addEventListener("mouseenter", () => {
-      if (!isActiveLocale(btn)) {
-        btn.style.background = "#e2e8f0";
-      }
-    });
-    btn.addEventListener("mouseleave", () => {
-      if (!isActiveLocale(btn)) {
-        btn.style.background = "#f1f5f9";
-      }
-    });
     btn.addEventListener("click", () => {
       log(`Locale button clicked: ${label} (locale=${locale})`);
       if (state.switchInProgress) {
@@ -1086,44 +1456,20 @@ function injectSwitcher(locales, onSelect) {
     wrapper.appendChild(makeLocaleButton(locale.toUpperCase(), locale));
     const submenu = document.createElement("button");
     submenu.type = "button";
+    submenu.className = "rcc-stale-toggle";
     submenu.dataset.rccStaleSubmenu = locale;
     submenu.setAttribute("aria-expanded", "false");
     submenu.setAttribute(
       "aria-label",
       `Out-of-date translations for ${locale.toUpperCase()}`
     );
-    Object.assign(submenu.style, {
-      display: "none",
-      alignItems: "center",
-      gap: "4px",
-      cursor: "pointer",
-      padding: "4px 12px 2px",
-      userSelect: "none",
-      border: "none",
-      background: "transparent",
-      width: "100%",
-      textAlign: "left",
-      fontFamily: "system-ui, sans-serif"
-    });
+    submenu.style.display = "none";
     const chevron = document.createElement("span");
-    chevron.dataset.rccStaleChevron = "";
-    Object.assign(chevron.style, {
-      display: "inline-flex",
-      transition: "transform 0.2s",
-      transform: "rotate(0deg)",
-      color: STALE_TEXT,
-      fontSize: "10px",
-      lineHeight: "1"
-    });
+    chevron.className = "rcc-stale-chevron";
     chevron.innerHTML = '<svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 1 L5.5 4 L2.5 7"/></svg>';
     const countLabel = document.createElement("span");
+    countLabel.className = "rcc-stale-count";
     countLabel.dataset.rccStaleCount = "";
-    Object.assign(countLabel.style, {
-      fontWeight: "600",
-      fontSize: "10px",
-      color: STALE_TEXT,
-      letterSpacing: "0.03em"
-    });
     submenu.appendChild(chevron);
     submenu.appendChild(countLabel);
     submenu.addEventListener("click", () => {
@@ -1134,69 +1480,22 @@ function injectSwitcher(locales, onSelect) {
   }
   const stalePanel = document.createElement("div");
   stalePanel.id = "rcc-stale-panel";
-  Object.assign(stalePanel.style, {
-    position: "fixed",
-    zIndex: "999997",
-    background: "#ffffff",
-    borderRadius: "10px",
-    padding: "8px",
-    boxShadow: "0 4px 24px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08)",
-    display: "none",
-    flexDirection: "column",
-    gap: "4px",
-    fontFamily: "system-ui, sans-serif",
-    fontSize: "13px",
-    minWidth: "200px",
-    maxWidth: "260px",
-    borderTop: `3px solid ${STALE_ACCENT}`
-  });
+  stalePanel.style.display = "none";
   const panelHeader = document.createElement("div");
-  Object.assign(panelHeader.style, {
-    fontWeight: "600",
-    fontSize: "11px",
-    color: STALE_TEXT,
-    textTransform: "uppercase",
-    letterSpacing: "0.05em",
-    padding: "4px 8px 2px"
-  });
+  panelHeader.className = "rcc-heading";
   panelHeader.dataset.rccPanelCount = "";
   stalePanel.appendChild(panelHeader);
   const panelItems = document.createElement("div");
+  panelItems.className = "rcc-stale-items";
   panelItems.dataset.rccStaleItems = "";
-  Object.assign(panelItems.style, {
-    maxHeight: "240px",
-    overflowY: "auto",
-    display: "flex",
-    flexDirection: "column",
-    gap: "1px"
-  });
   stalePanel.appendChild(panelItems);
   const resolveAllBtn = document.createElement("button");
   resolveAllBtn.type = "button";
+  resolveAllBtn.className = "rcc-resolve-all";
   resolveAllBtn.setAttribute("aria-label", "Mark all as reviewed");
   resolveAllBtn.dataset.rccResolveAll = "";
-  Object.assign(resolveAllBtn.style, {
-    display: "none",
-    width: "100%",
-    marginTop: "4px",
-    padding: "6px 10px",
-    border: "none",
-    borderRadius: "5px",
-    background: CC_BLUE,
-    color: "#ffffff",
-    fontSize: "11px",
-    fontWeight: "600",
-    cursor: "pointer",
-    transition: "background 0.15s",
-    fontFamily: "system-ui, sans-serif"
-  });
+  resolveAllBtn.style.display = "none";
   resolveAllBtn.textContent = "Mark all as reviewed";
-  resolveAllBtn.addEventListener("mouseenter", () => {
-    resolveAllBtn.style.background = CC_BLUE_DARK;
-  });
-  resolveAllBtn.addEventListener("mouseleave", () => {
-    resolveAllBtn.style.background = CC_BLUE;
-  });
   resolveAllBtn.addEventListener("click", () => {
     const stale = tracked.filter((t) => t.stale);
     for (const t of stale) {
@@ -1227,11 +1526,6 @@ function injectSwitcher(locales, onSelect) {
       `[data-rcc-stale-submenu="${state.currentLocale}"]`
     );
     if (submenu) submenu.setAttribute("aria-expanded", String(open));
-    const chevron = submenu?.querySelector(
-      "[data-rcc-stale-chevron]"
-    );
-    if (chevron)
-      chevron.style.transform = open ? "rotate(90deg)" : "rotate(0deg)";
   }
   function openStalePanel() {
     flushStaleList();
@@ -1254,8 +1548,8 @@ function injectSwitcher(locales, onSelect) {
   let fabStartY = 0;
   function clampToViewport(x, y) {
     return {
-      x: Math.max(0, Math.min(x, window.innerWidth - FAB_SIZE)),
-      y: Math.max(0, Math.min(y, window.innerHeight - FAB_SIZE))
+      x: Math.max(0, Math.min(x, window.innerWidth - fab.offsetWidth)),
+      y: Math.max(0, Math.min(y, window.innerHeight - fab.offsetHeight))
     };
   }
   function saveFabPosition() {
@@ -1274,15 +1568,18 @@ function injectSwitcher(locales, onSelect) {
     fabStartX = r.left;
     fabStartY = r.top;
     fab.setPointerCapture(e.pointerId);
-    fab.style.boxShadow = "0 4px 20px rgba(0,0,0,0.2), 0 2px 6px rgba(0,0,0,0.12)";
   });
+  const cancelNativeDrag = (e) => {
+    if (isDragging) e.preventDefault();
+  };
+  document.addEventListener("dragstart", cancelNativeDrag, true);
   fab.addEventListener("pointermove", (e) => {
     if (!isDragging) return;
     const dx = e.clientX - dragStartX;
     const dy = e.clientY - dragStartY;
     if (!hasDragged && Math.sqrt(dx * dx + dy * dy) < 5) return;
     hasDragged = true;
-    fab.style.cursor = "grabbing";
+    fab.classList.add("rcc-dragging");
     const { x, y } = clampToViewport(fabStartX + dx, fabStartY + dy);
     fab.style.bottom = "auto";
     fab.style.right = "auto";
@@ -1296,8 +1593,7 @@ function injectSwitcher(locales, onSelect) {
   fab.addEventListener("pointerup", () => {
     if (!isDragging) return;
     isDragging = false;
-    fab.style.cursor = "pointer";
-    fab.style.boxShadow = "0 2px 12px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.1)";
+    fab.classList.remove("rcc-dragging");
     if (hasDragged) {
       saveFabPosition();
     } else {
@@ -1330,28 +1626,32 @@ function injectSwitcher(locales, onSelect) {
     popover.style.visibility = "hidden";
     popover.style.display = "flex";
     const fabRect = fab.getBoundingClientRect();
-    const popRect = popover.getBoundingClientRect();
+    const popSize = {
+      width: popover.offsetWidth,
+      height: popover.offsetHeight
+    };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const gap = 8;
-    const above = fabRect.top - gap - popRect.height > 0;
-    let top = above ? fabRect.top - gap - popRect.height : fabRect.bottom + gap;
-    let left = fabRect.right - popRect.width > 0 ? fabRect.right - popRect.width : fabRect.left;
-    top = Math.max(4, Math.min(top, vh - popRect.height - 4));
-    left = Math.max(4, Math.min(left, vw - popRect.width - 4));
+    const above = fabRect.top - gap - popSize.height > 0;
+    let top = above ? fabRect.top - gap - popSize.height : fabRect.bottom + gap;
+    let left = fabRect.right - popSize.width > 0 ? fabRect.right - popSize.width : fabRect.left;
+    top = Math.max(4, Math.min(top, vh - popSize.height - 4));
+    left = Math.max(4, Math.min(left, vw - popSize.width - 4));
     popover.style.top = `${top}px`;
     popover.style.left = `${left}px`;
-    positionPointer(fabRect, popRect, top, left);
+    positionPointer(fabRect, popSize, top, left);
+    popover.style.transformOrigin = `${fabRect.left + fabRect.width / 2 - left}px ${fabRect.top + fabRect.height / 2 - top}px`;
     popover.style.visibility = "visible";
   }
-  function positionPointer(fabRect, popRect, top, left) {
-    const half = POINTER_SIZE / 2;
+  function positionPointer(fabRect, popSize, top, left) {
+    const half = pointer.offsetWidth / 2;
     const inset = 14;
     const fabCentreX = fabRect.left + fabRect.width / 2;
-    const maxX = Math.max(inset, popRect.width - inset);
+    const maxX = Math.max(inset, popSize.width - inset);
     const x = Math.max(inset, Math.min(fabCentreX - left, maxX));
     pointer.style.left = `${x - half}px`;
-    const popoverAbove = top + popRect.height / 2 < fabRect.top + fabRect.height / 2;
+    const popoverAbove = top + popSize.height / 2 < fabRect.top + fabRect.height / 2;
     if (popoverAbove) {
       pointer.style.top = "auto";
       pointer.style.bottom = `${-half}px`;
@@ -1361,17 +1661,40 @@ function injectSwitcher(locales, onSelect) {
     }
   }
   function openPopover() {
+    stopMotion(popover);
+    popover.style.pointerEvents = "auto";
     positionPopover();
     popoverOpen = true;
+    animate(
+      popover,
+      [
+        { opacity: 0, transform: "scale(0.6)" },
+        { opacity: 1, transform: "scale(1.03)", offset: 0.7 },
+        { opacity: 1, transform: "scale(1)" }
+      ],
+      { duration: 170, easing: "ease-out" }
+    );
     fab.setAttribute("aria-expanded", "true");
-    caret.style.transform = "rotate(180deg)";
     popover.querySelector("button[data-locale]")?.focus();
   }
   function closePopover() {
-    popover.style.display = "none";
+    if (!popoverOpen) return;
     popoverOpen = false;
+    popover.style.pointerEvents = "none";
+    const closing = animate(
+      popover,
+      [
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(0.7)" }
+      ],
+      { duration: 110, easing: "ease-in", fill: "forwards" }
+    );
+    if (closing) {
+      closing.onfinish = () => {
+        popover.style.display = "none";
+      };
+    } else popover.style.display = "none";
     fab.setAttribute("aria-expanded", "false");
-    caret.style.transform = "rotate(0deg)";
     closeStalePanel();
   }
   function togglePopover() {
@@ -1392,6 +1715,7 @@ function injectSwitcher(locales, onSelect) {
     }
   });
   document.body.appendChild(fab);
+  document.body.appendChild(createLiveRegion("rcc-switch-status"));
   document.body.appendChild(popover);
   document.body.appendChild(stalePanel);
   updateButtonStates();
@@ -1545,27 +1869,30 @@ async function switchLocale(locale) {
   const myGeneration = state.switchGeneration;
   log(`switchLocale("${locale}") \u2014 generation ${myGeneration}`);
   state.switchInProgress = true;
+  if (locale) startSwitcherBusy(locale);
+  let ready = false;
   try {
-    await switchLocaleInner(locale, myGeneration);
+    ready = await switchLocaleInner(locale, myGeneration);
   } finally {
     state.switchInProgress = false;
+    if (locale) endSwitcherBusy(ready);
   }
 }
 async function switchLocaleInner(locale, myGeneration) {
   const cc = state.api;
-  if (!cc) return;
+  if (!cc) return false;
   state.currentLocale = locale;
   updateButtonStates();
   teardownEditors();
   if (!locale) {
     log("Switched to Original");
-    return;
+    return false;
   }
   pauseBookshop();
   const container = document.querySelector("[data-rcc]") ?? document.querySelector("main");
   if (!container) {
     warn("No locale container found");
-    return;
+    return false;
   }
   state.originalContainer = container;
   log(
@@ -1594,7 +1921,7 @@ async function switchLocaleInner(locale, myGeneration) {
     warn(
       `No file found in dataset "${datasetKey}". Check that data_config.${datasetKey} exists in cloudcannon.config.yml and points to a valid locale file.`
     );
-    return;
+    return false;
   }
   log(`switchLocale: resolved file from dataset "${datasetKey}"`);
   state.activeFile = file;
@@ -1604,7 +1931,7 @@ async function switchLocaleInner(locale, myGeneration) {
   );
   if (myGeneration !== state.switchGeneration) {
     log(`Generation changed after data fetch, aborting "${locale}" setup`);
-    return;
+    return false;
   }
   const resolvedValues = [];
   for (let i = 0; i < tracked.length; i++) {
@@ -1732,13 +2059,13 @@ async function switchLocaleInner(locale, myGeneration) {
     const t = tracked[i];
     if (myGeneration !== state.switchGeneration) {
       log(`Generation changed, aborting "${locale}" editor setup`);
-      return;
+      return false;
     }
     if (isEmptySource(t.originalContent)) continue;
     if (await setupEditor(t, resolvedValues[i])) editorsCreated++;
   }
   log(`Created ${editorsCreated} editors`);
-  if (myGeneration !== state.switchGeneration) return;
+  if (myGeneration !== state.switchGeneration) return false;
   await Promise.resolve();
   setupComplete = true;
   for (const [t, saveEdit] of earlyEdits) {
@@ -1845,6 +2172,7 @@ async function switchLocaleInner(locale, myGeneration) {
     });
   }
   log(`Switched to ${locale}`);
+  return true;
 }
 async function init() {
   const api = window.CloudCannonAPI;
@@ -1876,7 +2204,7 @@ async function init() {
     warn("No translatable elements found (missing data-rosey attributes)");
     return;
   }
-  injectHideControlsStyle();
+  injectStyles();
   injectSwitcher(locales, switchLocale);
   await prescanOriginals(container);
   log(`Ready \u2014 ${locales.length} locales, ${elementCount} elements`);

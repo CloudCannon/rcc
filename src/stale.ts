@@ -1,7 +1,6 @@
 import { log } from "./logger";
 import { compareKey, padBlockBoundaries } from "./serializer-noise";
 import { state, tracked } from "./state";
-import { CC_BLUE, CC_BLUE_TINT, SLATE_HOVER } from "./theme";
 import type { CCFile, LocaleEntryData, TrackedElement } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -145,18 +144,7 @@ function renderInlineDiff(
 		if (idx > 0) container.appendChild(document.createTextNode(" "));
 		const span = document.createElement("span");
 		span.textContent = run.words.join(" ");
-		if (run.type === "added") {
-			Object.assign(span.style, {
-				color: "#15803d",
-				background: "#dcfce7",
-				borderRadius: "2px",
-			});
-		} else if (run.type === "removed") {
-			Object.assign(span.style, {
-				color: "#9ca3af",
-				textDecoration: "line-through",
-			});
-		}
+		if (run.type !== "equal") span.className = `rcc-${run.type}`;
 		container.appendChild(span);
 	});
 }
@@ -211,13 +199,8 @@ function showCaughtUp(panel: HTMLElement): void {
 	if (list) {
 		list.innerHTML = "";
 		const done = document.createElement("div");
+		done.className = "rcc-caught-up";
 		done.textContent = "✓ Nothing needs review";
-		Object.assign(done.style, {
-			padding: "8px",
-			fontSize: "12px",
-			color: "#64748b",
-			textAlign: "left",
-		});
 		list.appendChild(done);
 	}
 
@@ -240,8 +223,7 @@ function syncStaleChrome(count: number, panel: HTMLElement | null): void {
 	if (count === 0) {
 		if (submenu) {
 			submenu.style.display = "none";
-			const ch = submenu.querySelector<HTMLElement>("[data-rcc-stale-chevron]");
-			if (ch) ch.style.transform = "rotate(0deg)";
+			submenu.setAttribute("aria-expanded", "false");
 		}
 		// Celebrate briefly if the panel was open when the last item cleared;
 		// otherwise just hide it.
@@ -285,8 +267,7 @@ function syncStaleList(): TrackedElement[] | null {
 	for (const sub of allSubmenus) {
 		if (sub.dataset.rccStaleSubmenu !== state.currentLocale) {
 			sub.style.display = "none";
-			const ch = sub.querySelector<HTMLElement>("[data-rcc-stale-chevron]");
-			if (ch) ch.style.transform = "rotate(0deg)";
+			sub.setAttribute("aria-expanded", "false");
 		}
 	}
 
@@ -335,50 +316,17 @@ function buildStaleRow(t: TrackedElement): HTMLElement {
 	);
 
 	const itemWrap = document.createElement("div");
-	Object.assign(itemWrap.style, {
-		display: "flex",
-		flexDirection: "column",
-		borderRadius: "4px",
-	});
+	itemWrap.className = "rcc-stale-item";
 
 	const row = document.createElement("div");
-	Object.assign(row.style, {
-		display: "flex",
-		alignItems: "stretch",
-		borderRadius: "4px",
-		transition: "background 0.15s",
-	});
-	row.addEventListener("mouseenter", () => {
-		row.style.background = SLATE_HOVER;
-	});
-	row.addEventListener("mouseleave", () => {
-		row.style.background = "transparent";
-	});
+	row.className = "rcc-stale-row";
 
 	const scrollBtn = document.createElement("button");
 	scrollBtn.type = "button";
 	scrollBtn.setAttribute("aria-label", `Go to “${textPreview}”`);
-	Object.assign(scrollBtn.style, {
-		display: "flex",
-		alignItems: "center",
-		flex: "1",
-		minWidth: "0",
-		padding: "7px 8px",
-		border: "none",
-		cursor: "pointer",
-		fontSize: "12px",
-		textAlign: "left",
-		background: "transparent",
-		color: "#1e293b",
-		fontFamily: "system-ui, sans-serif",
-	});
+	scrollBtn.className = "rcc-stale-goto";
 
 	const preview = document.createElement("span");
-	Object.assign(preview.style, {
-		overflow: "hidden",
-		textOverflow: "ellipsis",
-		whiteSpace: "nowrap",
-	});
 	preview.textContent = textPreview;
 
 	scrollBtn.appendChild(preview);
@@ -394,34 +342,9 @@ function buildStaleRow(t: TrackedElement): HTMLElement {
 	resolveBtn.type = "button";
 	resolveBtn.title = "Mark as reviewed";
 	resolveBtn.setAttribute("aria-label", "Mark as reviewed");
-	Object.assign(resolveBtn.style, {
-		display: "flex",
-		alignItems: "center",
-		justifyContent: "center",
-		padding: "0 8px",
-		border: "none",
-		borderRadius: "4px",
-		cursor: "pointer",
-		background: "transparent",
-		// Dark enough to read as a control, not decoration.
-		color: "#94a3b8",
-		transition: "color 0.15s, background 0.15s",
-		flexShrink: "0",
-	});
+	resolveBtn.className = "rcc-stale-resolve";
 	resolveBtn.innerHTML =
 		'<svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5 L4.5 9 L10 3"/></svg>';
-	const resolveHi = () => {
-		resolveBtn.style.color = CC_BLUE;
-		resolveBtn.style.background = CC_BLUE_TINT;
-	};
-	const resolveLo = () => {
-		resolveBtn.style.color = "#94a3b8";
-		resolveBtn.style.background = "transparent";
-	};
-	resolveBtn.addEventListener("mouseenter", resolveHi);
-	resolveBtn.addEventListener("mouseleave", resolveLo);
-	resolveBtn.addEventListener("focus", resolveHi);
-	resolveBtn.addEventListener("blur", resolveLo);
 	resolveBtn.addEventListener("click", (e) => {
 		e.stopPropagation();
 		if (state.activeFile) resolveStale(t, state.activeFile);
@@ -429,30 +352,14 @@ function buildStaleRow(t: TrackedElement): HTMLElement {
 
 	// Expandable "what changed" diff, built lazily on first open.
 	const diff = document.createElement("div");
-	Object.assign(diff.style, {
-		display: "none",
-		padding: "0 8px 8px",
-		fontSize: "11px",
-		lineHeight: "1.5",
-		wordBreak: "break-word",
-	});
+	diff.className = "rcc-stale-diff";
+	diff.style.display = "none";
 
 	const expandBtn = document.createElement("button");
 	expandBtn.type = "button";
 	expandBtn.setAttribute("aria-label", "Show what changed");
 	expandBtn.setAttribute("aria-expanded", "false");
-	Object.assign(expandBtn.style, {
-		display: "flex",
-		alignItems: "center",
-		justifyContent: "center",
-		padding: "0 4px",
-		border: "none",
-		background: "transparent",
-		color: "#94a3b8",
-		cursor: "pointer",
-		flexShrink: "0",
-		transition: "transform 0.15s",
-	});
+	expandBtn.className = "rcc-stale-expand";
 	expandBtn.innerHTML =
 		'<svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2 L8 6 L4 10"/></svg>';
 
@@ -461,19 +368,12 @@ function buildStaleRow(t: TrackedElement): HTMLElement {
 		e.stopPropagation();
 		const open = diff.style.display === "none";
 		diff.style.display = open ? "block" : "none";
-		expandBtn.style.transform = open ? "rotate(90deg)" : "rotate(0deg)";
 		expandBtn.setAttribute("aria-expanded", String(open));
 		if (open && !diffBuilt) {
 			diffBuilt = true;
 			const label = document.createElement("div");
 			label.textContent = "Source change";
-			Object.assign(label.style, {
-				fontSize: "9px",
-				textTransform: "uppercase",
-				letterSpacing: "0.05em",
-				color: "#9ca3af",
-				marginBottom: "3px",
-			});
+			label.className = "rcc-stale-diff-label";
 			diff.appendChild(label);
 			renderInlineDiff(
 				diff,

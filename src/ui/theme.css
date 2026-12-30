@@ -1,0 +1,13 @@
+/* Shared by the switcher and the markings on the page. */
+:root {
+	/* CloudCannon brand blue. Reserved for actions and the active locale. */
+	--rcc-blue: #034ad8;
+	--rcc-blue-dark: #0239a8;
+	/* Hover on blue-actioned controls. */
+	--rcc-blue-tint: rgba(3, 74, 216, 0.08);
+	/* Stale is neutral slate rather than a warning colour: out-of-date is a
+	   status, and the only action in that panel is the blue "Mark all as
+	   reviewed". */
+	--rcc-stale-accent: #334155;
+	--rcc-stale-text: #475569;
+}

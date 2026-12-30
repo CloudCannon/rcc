@@ -34,12 +34,14 @@ import type {
 	LocaleEntryData,
 	TrackedElement,
 } from "./types";
+import { hideOpenToolbars, setLocaleControlsHidden } from "./ui/hide-controls";
+import { injectStyles } from "./ui/styles";
 import {
-	hideOpenToolbars,
-	injectHideControlsStyle,
-	setLocaleControlsHidden,
-} from "./ui/hide-controls";
-import { injectSwitcher, updateButtonStates } from "./ui/switcher";
+	endSwitcherBusy,
+	injectSwitcher,
+	startSwitcherBusy,
+	updateButtonStates,
+} from "./ui/switcher";
 
 // Translatable elements: tagged with data-rosey, not opted out via data-rcc-ignore.
 const TRANSLATABLE_SELECTOR = "[data-rosey]:not([data-rcc-ignore])";
@@ -273,19 +275,25 @@ async function switchLocale(locale: string | null): Promise<void> {
 	log(`switchLocale("${locale}") — generation ${myGeneration}`);
 
 	state.switchInProgress = true;
+	// Original has no busy state: CC restores its own editors after this returns,
+	// with no signal for when it's done.
+	if (locale) startSwitcherBusy(locale);
+	let ready = false;
 	try {
-		await switchLocaleInner(locale, myGeneration);
+		ready = await switchLocaleInner(locale, myGeneration);
 	} finally {
 		state.switchInProgress = false;
+		if (locale) endSwitcherBusy(ready);
 	}
 }
 
+/** Resolves to whether the locale loaded and its editors are ready. */
 async function switchLocaleInner(
 	locale: string | null,
 	myGeneration: number,
-): Promise<void> {
+): Promise<boolean> {
 	const cc = state.api;
-	if (!cc) return;
+	if (!cc) return false;
 
 	state.currentLocale = locale;
 	updateButtonStates();
@@ -294,7 +302,7 @@ async function switchLocaleInner(
 
 	if (!locale) {
 		log("Switched to Original");
-		return;
+		return false;
 	}
 
 	// --- Swap the locale container with a clean clone -----------------------
@@ -306,7 +314,7 @@ async function switchLocaleInner(
 		document.querySelector<HTMLElement>("main");
 	if (!container) {
 		warn("No locale container found");
-		return;
+		return false;
 	}
 
 	state.originalContainer = container;
@@ -351,7 +359,7 @@ async function switchLocaleInner(
 				`Check that data_config.${datasetKey} exists in cloudcannon.config.yml ` +
 				`and points to a valid locale file.`,
 		);
-		return;
+		return false;
 	}
 	log(`switchLocale: resolved file from dataset "${datasetKey}"`);
 
@@ -368,7 +376,7 @@ async function switchLocaleInner(
 
 	if (myGeneration !== state.switchGeneration) {
 		log(`Generation changed after data fetch, aborting "${locale}" setup`);
-		return;
+		return false;
 	}
 
 	const resolvedValues: string[] = [];
@@ -554,7 +562,7 @@ async function switchLocaleInner(
 		const t = tracked[i];
 		if (myGeneration !== state.switchGeneration) {
 			log(`Generation changed, aborting "${locale}" editor setup`);
-			return;
+			return false;
 		}
 		// Empty source ⇒ nothing to translate; leave it tracked (a later live
 		// source edit can still reconcile it) but don't make it editable.
@@ -563,7 +571,7 @@ async function switchLocaleInner(
 	}
 	log(`Created ${editorsCreated} editors`);
 
-	if (myGeneration !== state.switchGeneration) return;
+	if (myGeneration !== state.switchGeneration) return false;
 
 	// Yield a microtask so any onChange queued by the setContent calls
 	// above drains while the gate is still closed, then open the gate.
@@ -716,6 +724,7 @@ async function switchLocaleInner(
 	}
 
 	log(`Switched to ${locale}`);
+	return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -769,7 +778,7 @@ async function init(): Promise<void> {
 		return;
 	}
 
-	injectHideControlsStyle();
+	injectStyles();
 	injectSwitcher(locales, switchLocale);
 
 	await prescanOriginals(container);

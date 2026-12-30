@@ -45,6 +45,9 @@ copy, and Rosey builds from the old one.
   `<html data-rcc-locale-active="fr">`, so CSS can target one language. It and
   `data-rcc-translation-root` are now documented. See
   [Styling the locale view](https://rosey.cc/docs/configuration/#styling-the-locale-view).
+- **A spinner on the locale switcher** while a language loads. The language options
+  are greyed out until it's ready, and the button animates when it is. The menu
+  and button also have small animations, which are off with reduced motion.
 - **`--version`** prints the installed version.
 - **A console warning when a page has no `<main>` or `data-rcc` element.** The
   locale switcher doesn't appear on these pages, and nothing said why.
@@ -81,6 +84,10 @@ copy, and Rosey builds from the old one.
   The connector now hides their container while no toolbar is showing.
 - **Edits made while a locale is still loading** showed on the page but weren't
   saved. They're now saved when loading finishes.
+- **Site styles changing the locale switcher.** A site rule such as
+  `button { padding: 1rem !important }` no longer affects it, and its text stays
+  readable on dark sites.
+- **Dragging the locale switcher quickly** over an image or link stopped partway.
 - **Empty elements** no longer get a yellow outline in the locale view.
 - **`locales` and `base` in the Rosey config.** The commands and `init` only worked
   with a folder named `locales` that had `base.json` beside it. They now use the

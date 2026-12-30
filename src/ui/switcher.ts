@@ -1,16 +1,16 @@
 import { log } from "../logger";
 import { flushStaleList, resolveStale } from "../stale";
 import { state, tracked } from "../state";
-import { CC_BLUE, CC_BLUE_DARK, STALE_ACCENT, STALE_TEXT } from "../theme";
+import { animate, prefersReducedMotion, stopMotion } from "./motion";
 
 // ---------------------------------------------------------------------------
 // UI — Collapsible / movable locale FAB + popover
 // ---------------------------------------------------------------------------
+//
+// The look is in switcher.css. Styles set here are the ones that change as it
+// runs: whether something is displayed, where it sits, and one-off motion.
 
-const FAB_SIZE = 48;
 const FAB_STORAGE_KEY = "rcc-fab-position";
-// Rotated square, so what protrudes is its ~14px diagonal.
-const POINTER_SIZE = 10;
 
 const CHEVRON_DOWN = [
 	'<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="8" height="8" viewBox="0 0 8 8"',
@@ -21,7 +21,7 @@ const CHEVRON_DOWN = [
 
 const TRANSLATE_ICON = [
 	'<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"',
-	` fill="none" stroke="${CC_BLUE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`,
+	' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
 	'<path d="M4 5h8"/><path d="M8 5V3"/>',
 	'<path d="M4.5 5c1 4 4 8 7.5 10"/><path d="M12 5c-1 3-3 6-7.5 10"/>',
 	'<path d="M14.5 19l2.5-6 2.5 6"/><path d="M15.5 17h3"/>',
@@ -38,12 +38,7 @@ export function updateButtonStates(): void {
 	);
 	for (const btn of buttons) {
 		const isActive = isActiveLocale(btn);
-		Object.assign(btn.style, {
-			background: isActive ? CC_BLUE : "#f1f5f9",
-			color: isActive ? "#ffffff" : "#1e293b",
-			fontWeight: isActive ? "600" : "400",
-		});
-		// Expose the active locale non-visually (it's otherwise colour-only).
+		// Styled by the CSS, and tells screen readers which locale is active.
 		if (isActive) btn.setAttribute("aria-current", "true");
 		else btn.removeAttribute("aria-current");
 	}
@@ -61,12 +56,162 @@ export function updateButtonStates(): void {
 	const badge = document.getElementById("rcc-fab-badge");
 	if (badge) {
 		if (state.currentLocale) {
-			badge.textContent = state.currentLocale.toUpperCase();
+			const label = state.currentLocale.toUpperCase();
+			const changed =
+				badge.textContent !== label || badge.style.display === "none";
+			badge.textContent = label;
 			badge.style.display = "flex";
+			if (changed) {
+				animate(
+					badge,
+					[
+						{ transform: "scale(0.4)" },
+						{ transform: "scale(1.2)", offset: 0.6 },
+						{ transform: "scale(1)" },
+					],
+					{ duration: 260, easing: "ease-out" },
+				);
+			}
 		} else {
 			badge.style.display = "none";
 		}
 	}
+}
+
+function languageName(locale: string): string {
+	try {
+		return (
+			new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? locale
+		);
+	} catch {
+		// Not a valid language tag.
+		return locale.toUpperCase();
+	}
+}
+
+const SPIN_MS = 1400;
+const READY_MS = 600;
+// How far through the ready animation its ring is fully opaque.
+const READY_COVERED = 0.25;
+
+/** Start or stop the loading ring and the icon's sway. */
+function setSpinning(spinning: boolean): void {
+	const spinner = document.getElementById("rcc-fab-spinner");
+	const icon = document.getElementById("rcc-fab-icon");
+	if (!spinner || !icon) return;
+
+	const arcs = spinner.querySelectorAll<HTMLElement>(".rcc-arc");
+	for (const el of [spinner, icon, ...arcs]) stopMotion(el);
+	spinner.style.display = spinning ? "block" : "none";
+	if (!spinning) return;
+
+	const forever = Number.POSITIVE_INFINITY;
+	if (prefersReducedMotion()) {
+		spinner.animate(
+			{ opacity: [1, 0.4, 1] },
+			{ duration: 2000, iterations: forever },
+		);
+		return;
+	}
+
+	spinner.animate(
+		{ transform: ["rotate(0deg)", "rotate(360deg)"] },
+		{ duration: SPIN_MS, iterations: forever },
+	);
+	// Two overlapping arcs swing apart and back, so the blue part looks like it
+	// stretches. They stay under a quarter turn apart, or a gap would show.
+	const swing: KeyframeAnimationOptions = {
+		duration: SPIN_MS / 2,
+		iterations: forever,
+		direction: "alternate",
+		easing: "ease-in-out",
+	};
+	arcs.forEach((arc, i) => {
+		const angle = i === 0 ? -42 : 42;
+		arc.animate({ transform: ["rotate(0deg)", `rotate(${angle}deg)`] }, swing);
+	});
+	icon.animate(
+		{ transform: ["rotate(-5deg)", "rotate(5deg)"] },
+		{ ...swing, duration: SPIN_MS },
+	);
+}
+
+/** The ring fills in, the button bounces, and the ring fades outwards. */
+function playReady(): void {
+	const ring = document.getElementById("rcc-fab-ready");
+	const face = document.getElementById("rcc-fab-face");
+	if (!ring || !face) return;
+	animate(
+		ring,
+		[
+			{ opacity: 0, transform: "scale(1)" },
+			{ opacity: 1, transform: "scale(1)", offset: READY_COVERED },
+			{ opacity: 1, transform: "scale(1.04)", offset: 0.45 },
+			{ opacity: 0, transform: "scale(1.3)" },
+		],
+		{ duration: READY_MS },
+	);
+	animate(
+		face,
+		[
+			{ transform: "scale(1)" },
+			{ transform: "scale(1.12)", offset: 0.4 },
+			{ transform: "scale(0.97)", offset: 0.7 },
+			{ transform: "scale(1)" },
+		],
+		{ duration: 420, easing: "ease-out" },
+	);
+}
+
+function setBusy(locale: string | null): void {
+	const busy = locale !== null;
+
+	document
+		.getElementById("rcc-locale-switcher")
+		?.setAttribute("aria-busy", String(busy));
+
+	const buttons = document.querySelectorAll<HTMLButtonElement>(
+		"#rcc-locale-popover button[data-locale]",
+	);
+	for (const btn of buttons) {
+		btn.setAttribute("aria-disabled", String(busy));
+	}
+
+	const status = document.getElementById("rcc-switch-status");
+	if (status) {
+		status.textContent = busy ? `Loading ${languageName(locale)}` : "";
+	}
+}
+
+/** Show the switcher as busy while `locale` loads. */
+export function startSwitcherBusy(locale: string): void {
+	const ring = document.getElementById("rcc-fab-ready");
+	if (ring) stopMotion(ring);
+	setBusy(locale);
+	setSpinning(true);
+}
+
+/** Clear the busy state. `ready` is whether the locale loaded. */
+export function endSwitcherBusy(ready: boolean): void {
+	setBusy(null);
+	if (!ready || prefersReducedMotion()) {
+		setSpinning(false);
+		return;
+	}
+	playReady();
+	// The spinner keeps turning until the full ring covers it.
+	setTimeout(() => {
+		if (!state.switchInProgress) setSpinning(false);
+	}, READY_MS * READY_COVERED);
+}
+
+/** Text only screen readers get, announced when it changes. */
+function createLiveRegion(id: string): HTMLDivElement {
+	const region = document.createElement("div");
+	region.id = id;
+	region.setAttribute("role", "status");
+	region.setAttribute("aria-live", "polite");
+	return region;
 }
 
 /**
@@ -99,26 +244,6 @@ export function injectSwitcher(
 		}
 	})();
 
-	Object.assign(fab.style, {
-		position: "fixed",
-		zIndex: "999999",
-		width: `${FAB_SIZE}px`,
-		height: `${FAB_SIZE}px`,
-		borderRadius: "50%",
-		background: "#ffffff",
-		display: "flex",
-		alignItems: "center",
-		justifyContent: "center",
-		boxShadow: "0 2px 12px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.1)",
-		// Primary action is click-to-open, so read as a button. Switches to
-		// "grabbing" only once a drag actually starts (see pointermove).
-		cursor: "pointer",
-		userSelect: "none",
-		touchAction: "none",
-		transition: "box-shadow 0.2s",
-		fontFamily: "system-ui, sans-serif",
-	});
-
 	if (savedPos) {
 		fab.style.top = `${savedPos.top}px`;
 		fab.style.left = `${savedPos.left}px`;
@@ -127,142 +252,76 @@ export function injectSwitcher(
 		fab.style.right = "20px";
 	}
 
-	fab.innerHTML = TRANSLATE_ICON;
+	const face = document.createElement("div");
+	face.id = "rcc-fab-face";
+	fab.appendChild(face);
+
+	const icon = document.createElement("div");
+	icon.id = "rcc-fab-icon";
+	icon.innerHTML = TRANSLATE_ICON;
+	face.appendChild(icon);
+
+	// Ring around the FAB while a locale loads. Added before the badges, which
+	// sit on top of it.
+	const spinner = document.createElement("div");
+	spinner.id = "rcc-fab-spinner";
+	spinner.setAttribute("aria-hidden", "true");
+	spinner.style.display = "none";
+	for (const name of ["rcc-track", "rcc-arc", "rcc-arc"]) {
+		const ring = document.createElement("div");
+		ring.className = name;
+		spinner.appendChild(ring);
+	}
+	face.appendChild(spinner);
+
+	const ready = document.createElement("div");
+	ready.id = "rcc-fab-ready";
+	ready.setAttribute("aria-hidden", "true");
+	face.appendChild(ready);
 
 	// Badge — shows active locale code on the FAB corner
 	const badge = document.createElement("div");
 	badge.id = "rcc-fab-badge";
 	badge.setAttribute("aria-hidden", "true");
-	Object.assign(badge.style, {
-		position: "absolute",
-		top: "-4px",
-		right: "-4px",
-		background: CC_BLUE,
-		color: "#ffffff",
-		fontSize: "9px",
-		fontWeight: "700",
-		lineHeight: "1",
-		padding: "3px 5px",
-		borderRadius: "8px",
-		display: "none",
-		alignItems: "center",
-		justifyContent: "center",
-		minWidth: "16px",
-		textAlign: "center",
-		pointerEvents: "none",
-	});
-	fab.appendChild(badge);
+	badge.style.display = "none";
+	face.appendChild(badge);
 
 	// Dropdown caret — nothing else on the FAB says it opens a menu. Flips over
 	// while the popover is open.
 	const caret = document.createElement("div");
 	caret.id = "rcc-fab-caret";
 	caret.setAttribute("aria-hidden", "true");
-	Object.assign(caret.style, {
-		position: "absolute",
-		bottom: "-1px",
-		right: "-1px",
-		width: "16px",
-		height: "16px",
-		borderRadius: "50%",
-		background: "#ffffff",
-		border: "1px solid #e2e8f0",
-		boxShadow: "0 1px 3px rgba(0,0,0,0.12)",
-		display: "flex",
-		alignItems: "center",
-		justifyContent: "center",
-		color: "#64748b",
-		transition: "transform 0.2s",
-	});
 	caret.innerHTML = CHEVRON_DOWN;
-	fab.appendChild(caret);
+	face.appendChild(caret);
 
 	// Stale badge — count of out-of-date translations. Bottom-left keeps it clear
 	// of the locale badge and the caret.
 	const staleBadge = document.createElement("div");
 	staleBadge.id = "rcc-stale-badge";
 	staleBadge.setAttribute("aria-hidden", "true");
-	Object.assign(staleBadge.style, {
-		position: "absolute",
-		bottom: "-4px",
-		left: "-4px",
-		background: STALE_ACCENT,
-		color: "#ffffff",
-		fontSize: "9px",
-		fontWeight: "700",
-		lineHeight: "1",
-		padding: "3px 5px",
-		borderRadius: "8px",
-		display: "none",
-		alignItems: "center",
-		justifyContent: "center",
-		minWidth: "16px",
-		textAlign: "center",
-		pointerEvents: "none",
-	});
-	fab.appendChild(staleBadge);
+	staleBadge.style.display = "none";
+	face.appendChild(staleBadge);
 
 	// Visually-hidden live region so screen readers hear the stale count change
 	// (and "all caught up") without opening the panel. stale.ts writes to it.
-	const staleStatus = document.createElement("div");
-	staleStatus.id = "rcc-stale-status";
-	staleStatus.setAttribute("role", "status");
-	staleStatus.setAttribute("aria-live", "polite");
-	Object.assign(staleStatus.style, {
-		position: "absolute",
-		width: "1px",
-		height: "1px",
-		padding: "0",
-		margin: "-1px",
-		overflow: "hidden",
-		clip: "rect(0 0 0 0)",
-		whiteSpace: "nowrap",
-		border: "0",
-	});
+	const staleStatus = createLiveRegion("rcc-stale-status");
 	fab.appendChild(staleStatus);
 
 	// --- Popover ----------------------------------------------------------
 
 	const popover = document.createElement("div");
 	popover.id = "rcc-locale-popover";
-	Object.assign(popover.style, {
-		position: "fixed",
-		zIndex: "999998",
-		background: "#ffffff",
-		borderRadius: "10px",
-		padding: "8px",
-		boxShadow: "0 4px 24px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08)",
-		display: "none",
-		flexDirection: "column",
-		gap: "4px",
-		fontFamily: "system-ui, sans-serif",
-		fontSize: "13px",
-		minWidth: "120px",
-	});
+	popover.style.display = "none";
 
-	// Pointer tying the menu back to the FAB. A rotated square, so it picks up the
-	// card's exact background; positionPopover places it once the side is known.
+	// Pointer tying the menu back to the FAB. positionPopover places it once the
+	// side is known.
 	const pointer = document.createElement("div");
+	pointer.id = "rcc-popover-pointer";
 	pointer.setAttribute("aria-hidden", "true");
-	Object.assign(pointer.style, {
-		position: "absolute",
-		width: `${POINTER_SIZE}px`,
-		height: `${POINTER_SIZE}px`,
-		background: "#ffffff",
-		borderRadius: "2px",
-		transform: "rotate(45deg)",
-	});
 	popover.appendChild(pointer);
 
 	const header = document.createElement("div");
-	Object.assign(header.style, {
-		fontWeight: "600",
-		fontSize: "11px",
-		color: "#6b7280",
-		textTransform: "uppercase",
-		letterSpacing: "0.05em",
-		padding: "4px 8px 2px",
-	});
+	header.className = "rcc-heading";
 	header.textContent = "Locale";
 	popover.appendChild(header);
 
@@ -272,32 +331,9 @@ export function injectSwitcher(
 	): HTMLButtonElement {
 		const btn = document.createElement("button");
 		btn.type = "button";
+		btn.className = "rcc-locale";
 		btn.textContent = label;
 		btn.dataset.locale = locale ?? "";
-		Object.assign(btn.style, {
-			display: "block",
-			width: "100%",
-			padding: "8px 12px",
-			border: "none",
-			borderRadius: "6px",
-			cursor: "pointer",
-			fontSize: "13px",
-			textAlign: "left",
-			transition: "background 0.15s, color 0.15s",
-			background: "#f1f5f9",
-			color: "#1e293b",
-			fontWeight: "400",
-		});
-		btn.addEventListener("mouseenter", () => {
-			if (!isActiveLocale(btn)) {
-				btn.style.background = "#e2e8f0";
-			}
-		});
-		btn.addEventListener("mouseleave", () => {
-			if (!isActiveLocale(btn)) {
-				btn.style.background = "#f1f5f9";
-			}
-		});
 		btn.addEventListener("click", () => {
 			log(`Locale button clicked: ${label} (locale=${locale})`);
 			if (state.switchInProgress) {
@@ -317,47 +353,23 @@ export function injectSwitcher(
 
 		const submenu = document.createElement("button");
 		submenu.type = "button";
+		submenu.className = "rcc-stale-toggle";
 		submenu.dataset.rccStaleSubmenu = locale;
 		submenu.setAttribute("aria-expanded", "false");
 		submenu.setAttribute(
 			"aria-label",
 			`Out-of-date translations for ${locale.toUpperCase()}`,
 		);
-		Object.assign(submenu.style, {
-			display: "none",
-			alignItems: "center",
-			gap: "4px",
-			cursor: "pointer",
-			padding: "4px 12px 2px",
-			userSelect: "none",
-			border: "none",
-			background: "transparent",
-			width: "100%",
-			textAlign: "left",
-			fontFamily: "system-ui, sans-serif",
-		});
+		submenu.style.display = "none";
 
 		const chevron = document.createElement("span");
-		chevron.dataset.rccStaleChevron = "";
-		Object.assign(chevron.style, {
-			display: "inline-flex",
-			transition: "transform 0.2s",
-			transform: "rotate(0deg)",
-			color: STALE_TEXT,
-			fontSize: "10px",
-			lineHeight: "1",
-		});
+		chevron.className = "rcc-stale-chevron";
 		chevron.innerHTML =
 			'<svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 1 L5.5 4 L2.5 7"/></svg>';
 
 		const countLabel = document.createElement("span");
+		countLabel.className = "rcc-stale-count";
 		countLabel.dataset.rccStaleCount = "";
-		Object.assign(countLabel.style, {
-			fontWeight: "600",
-			fontSize: "10px",
-			color: STALE_TEXT,
-			letterSpacing: "0.03em",
-		});
 
 		submenu.appendChild(chevron);
 		submenu.appendChild(countLabel);
@@ -373,72 +385,25 @@ export function injectSwitcher(
 
 	const stalePanel = document.createElement("div");
 	stalePanel.id = "rcc-stale-panel";
-	Object.assign(stalePanel.style, {
-		position: "fixed",
-		zIndex: "999997",
-		background: "#ffffff",
-		borderRadius: "10px",
-		padding: "8px",
-		boxShadow: "0 4px 24px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08)",
-		display: "none",
-		flexDirection: "column",
-		gap: "4px",
-		fontFamily: "system-ui, sans-serif",
-		fontSize: "13px",
-		minWidth: "200px",
-		maxWidth: "260px",
-		borderTop: `3px solid ${STALE_ACCENT}`,
-	});
+	stalePanel.style.display = "none";
 
 	const panelHeader = document.createElement("div");
-	Object.assign(panelHeader.style, {
-		fontWeight: "600",
-		fontSize: "11px",
-		color: STALE_TEXT,
-		textTransform: "uppercase",
-		letterSpacing: "0.05em",
-		padding: "4px 8px 2px",
-	});
+	panelHeader.className = "rcc-heading";
 	panelHeader.dataset.rccPanelCount = "";
 	stalePanel.appendChild(panelHeader);
 
 	const panelItems = document.createElement("div");
+	panelItems.className = "rcc-stale-items";
 	panelItems.dataset.rccStaleItems = "";
-	Object.assign(panelItems.style, {
-		maxHeight: "240px",
-		overflowY: "auto",
-		display: "flex",
-		flexDirection: "column",
-		gap: "1px",
-	});
 	stalePanel.appendChild(panelItems);
 
 	const resolveAllBtn = document.createElement("button");
 	resolveAllBtn.type = "button";
+	resolveAllBtn.className = "rcc-resolve-all";
 	resolveAllBtn.setAttribute("aria-label", "Mark all as reviewed");
 	resolveAllBtn.dataset.rccResolveAll = "";
-	Object.assign(resolveAllBtn.style, {
-		display: "none",
-		width: "100%",
-		marginTop: "4px",
-		padding: "6px 10px",
-		border: "none",
-		borderRadius: "5px",
-		background: CC_BLUE,
-		color: "#ffffff",
-		fontSize: "11px",
-		fontWeight: "600",
-		cursor: "pointer",
-		transition: "background 0.15s",
-		fontFamily: "system-ui, sans-serif",
-	});
+	resolveAllBtn.style.display = "none";
 	resolveAllBtn.textContent = "Mark all as reviewed";
-	resolveAllBtn.addEventListener("mouseenter", () => {
-		resolveAllBtn.style.background = CC_BLUE_DARK;
-	});
-	resolveAllBtn.addEventListener("mouseleave", () => {
-		resolveAllBtn.style.background = CC_BLUE;
-	});
 	resolveAllBtn.addEventListener("click", () => {
 		const stale = tracked.filter((t) => t.stale);
 		for (const t of stale) {
@@ -474,11 +439,6 @@ export function injectSwitcher(
 			`[data-rcc-stale-submenu="${state.currentLocale}"]`,
 		);
 		if (submenu) submenu.setAttribute("aria-expanded", String(open));
-		const chevron = submenu?.querySelector<HTMLElement>(
-			"[data-rcc-stale-chevron]",
-		);
-		if (chevron)
-			chevron.style.transform = open ? "rotate(90deg)" : "rotate(0deg)";
 	}
 
 	function openStalePanel() {
@@ -510,8 +470,8 @@ export function injectSwitcher(
 
 	function clampToViewport(x: number, y: number) {
 		return {
-			x: Math.max(0, Math.min(x, window.innerWidth - FAB_SIZE)),
-			y: Math.max(0, Math.min(y, window.innerHeight - FAB_SIZE)),
+			x: Math.max(0, Math.min(x, window.innerWidth - fab.offsetWidth)),
+			y: Math.max(0, Math.min(y, window.innerHeight - fab.offsetHeight)),
 		};
 	}
 
@@ -532,9 +492,14 @@ export function injectSwitcher(
 		fabStartX = r.left;
 		fabStartY = r.top;
 		fab.setPointerCapture(e.pointerId);
-		fab.style.boxShadow =
-			"0 4px 20px rgba(0,0,0,0.2), 0 2px 6px rgba(0,0,0,0.12)";
 	});
+
+	// A quick drag uncovers what's under the FAB, and the browser would start
+	// dragging that if it's an image or a link.
+	const cancelNativeDrag = (e: DragEvent) => {
+		if (isDragging) e.preventDefault();
+	};
+	document.addEventListener("dragstart", cancelNativeDrag, true);
 
 	fab.addEventListener("pointermove", (e: PointerEvent) => {
 		if (!isDragging) return;
@@ -542,7 +507,7 @@ export function injectSwitcher(
 		const dy = e.clientY - dragStartY;
 		if (!hasDragged && Math.sqrt(dx * dx + dy * dy) < 5) return;
 		hasDragged = true;
-		fab.style.cursor = "grabbing";
+		fab.classList.add("rcc-dragging");
 
 		const { x, y } = clampToViewport(fabStartX + dx, fabStartY + dy);
 		fab.style.bottom = "auto";
@@ -559,9 +524,7 @@ export function injectSwitcher(
 	fab.addEventListener("pointerup", () => {
 		if (!isDragging) return;
 		isDragging = false;
-		fab.style.cursor = "pointer";
-		fab.style.boxShadow =
-			"0 2px 12px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.1)";
+		fab.classList.remove("rcc-dragging");
 
 		if (hasDragged) {
 			saveFabPosition();
@@ -603,25 +566,33 @@ export function injectSwitcher(
 		popover.style.visibility = "hidden";
 		popover.style.display = "flex";
 		const fabRect = fab.getBoundingClientRect();
-		const popRect = popover.getBoundingClientRect();
+		// Unlike getBoundingClientRect, unaffected by the opening animation.
+		const popSize = {
+			width: popover.offsetWidth,
+			height: popover.offsetHeight,
+		};
 		const vw = window.innerWidth;
 		const vh = window.innerHeight;
 		const gap = 8;
 
-		const above = fabRect.top - gap - popRect.height > 0;
-		let top = above ? fabRect.top - gap - popRect.height : fabRect.bottom + gap;
+		const above = fabRect.top - gap - popSize.height > 0;
+		let top = above ? fabRect.top - gap - popSize.height : fabRect.bottom + gap;
 
 		let left =
-			fabRect.right - popRect.width > 0
-				? fabRect.right - popRect.width
+			fabRect.right - popSize.width > 0
+				? fabRect.right - popSize.width
 				: fabRect.left;
 
-		top = Math.max(4, Math.min(top, vh - popRect.height - 4));
-		left = Math.max(4, Math.min(left, vw - popRect.width - 4));
+		top = Math.max(4, Math.min(top, vh - popSize.height - 4));
+		left = Math.max(4, Math.min(left, vw - popSize.width - 4));
 
 		popover.style.top = `${top}px`;
 		popover.style.left = `${left}px`;
-		positionPointer(fabRect, popRect, top, left);
+		positionPointer(fabRect, popSize, top, left);
+		// Grow from and shrink into the FAB's centre.
+		popover.style.transformOrigin =
+			`${fabRect.left + fabRect.width / 2 - left}px ` +
+			`${fabRect.top + fabRect.height / 2 - top}px`;
 		popover.style.visibility = "visible";
 	}
 
@@ -630,19 +601,19 @@ export function injectSwitcher(
 	// asked for — clamping can push the card to the FAB's other side.
 	function positionPointer(
 		fabRect: DOMRect,
-		popRect: DOMRect,
+		popSize: { width: number; height: number },
 		top: number,
 		left: number,
 	) {
-		const half = POINTER_SIZE / 2;
+		const half = pointer.offsetWidth / 2;
 		const inset = 14;
 		const fabCentreX = fabRect.left + fabRect.width / 2;
-		const maxX = Math.max(inset, popRect.width - inset);
+		const maxX = Math.max(inset, popSize.width - inset);
 		const x = Math.max(inset, Math.min(fabCentreX - left, maxX));
 		pointer.style.left = `${x - half}px`;
 
 		const popoverAbove =
-			top + popRect.height / 2 < fabRect.top + fabRect.height / 2;
+			top + popSize.height / 2 < fabRect.top + fabRect.height / 2;
 		if (popoverAbove) {
 			pointer.style.top = "auto";
 			pointer.style.bottom = `${-half}px`;
@@ -653,19 +624,43 @@ export function injectSwitcher(
 	}
 
 	function openPopover() {
+		stopMotion(popover);
+		popover.style.pointerEvents = "auto";
 		positionPopover();
 		popoverOpen = true;
+		animate(
+			popover,
+			[
+				{ opacity: 0, transform: "scale(0.6)" },
+				{ opacity: 1, transform: "scale(1.03)", offset: 0.7 },
+				{ opacity: 1, transform: "scale(1)" },
+			],
+			{ duration: 170, easing: "ease-out" },
+		);
 		fab.setAttribute("aria-expanded", "true");
-		caret.style.transform = "rotate(180deg)";
 		// Move focus into the menu so keyboard users land on the first locale.
 		popover.querySelector<HTMLButtonElement>("button[data-locale]")?.focus();
 	}
 
 	function closePopover() {
-		popover.style.display = "none";
+		if (!popoverOpen) return;
 		popoverOpen = false;
+		popover.style.pointerEvents = "none";
+		const closing = animate(
+			popover,
+			[
+				{ opacity: 1, transform: "scale(1)" },
+				{ opacity: 0, transform: "scale(0.7)" },
+			],
+			{ duration: 110, easing: "ease-in", fill: "forwards" },
+		);
+		// Reopening cancels this animation, so onfinish only runs once closed.
+		if (closing) {
+			closing.onfinish = () => {
+				popover.style.display = "none";
+			};
+		} else popover.style.display = "none";
 		fab.setAttribute("aria-expanded", "false");
-		caret.style.transform = "rotate(0deg)";
 		closeStalePanel();
 	}
 
@@ -698,6 +693,8 @@ export function injectSwitcher(
 	// --- Mount ------------------------------------------------------------
 
 	document.body.appendChild(fab);
+	// Outside the FAB, whose aria-busy would hold the announcement back.
+	document.body.appendChild(createLiveRegion("rcc-switch-status"));
 	document.body.appendChild(popover);
 	document.body.appendChild(stalePanel);
 	updateButtonStates();

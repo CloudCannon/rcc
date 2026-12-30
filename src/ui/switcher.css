@@ -1,0 +1,455 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: has to beat the site's own styles */
+
+/* Every rule starts with one of the switcher's IDs and uses !important, so site
+   styles can't get in. The exceptions are properties an animation or the script
+   changes, because !important would override those too: display, position
+   offsets, transform and opacity. */
+
+/* Clears what a broad site rule, such as one on div or button, would add. The
+   rules below win over it. SVGs are sized by their own attributes. */
+#rcc-locale-switcher,
+#rcc-locale-popover,
+#rcc-stale-panel,
+:is(#rcc-locale-switcher, #rcc-locale-popover, #rcc-stale-panel)
+	:where(:not(svg, svg *)) {
+	width: auto !important;
+	min-width: auto !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: none !important;
+	font-weight: inherit !important;
+	letter-spacing: normal !important;
+	text-transform: none !important;
+}
+
+:is(#rcc-locale-switcher, #rcc-locale-popover, #rcc-stale-panel)
+	:where(:not(svg, svg *)) {
+	color: inherit !important;
+	font-size: inherit !important;
+	text-align: inherit !important;
+}
+
+/* --- Button ------------------------------------------------------------- */
+
+#rcc-locale-switcher {
+	position: fixed !important;
+	z-index: 999999 !important;
+	width: 48px !important;
+	height: 48px !important;
+	border-radius: 50% !important;
+	cursor: pointer !important;
+	user-select: none !important;
+	touch-action: none !important;
+	font-family: system-ui, sans-serif !important;
+}
+
+#rcc-locale-switcher.rcc-dragging {
+	cursor: grabbing !important;
+}
+
+/* Everything visible sits on the face. Motion scales the face and not the
+   button, whose measured box places the popover and the drag. */
+#rcc-fab-face {
+	position: absolute !important;
+	inset: 0 !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	border-radius: 50% !important;
+	background: #ffffff !important;
+	box-shadow:
+		0 2px 12px rgba(0, 0, 0, 0.15),
+		0 1px 3px rgba(0, 0, 0, 0.1) !important;
+	transition: box-shadow 0.2s !important;
+}
+
+#rcc-locale-switcher:active #rcc-fab-face {
+	box-shadow:
+		0 4px 20px rgba(0, 0, 0, 0.2),
+		0 2px 6px rgba(0, 0, 0, 0.12) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#rcc-fab-face {
+		transition:
+			box-shadow 0.2s,
+			transform 0.15s ease-out !important;
+	}
+
+	#rcc-locale-switcher:hover #rcc-fab-face {
+		transform: translateY(-1px) scale(1.05);
+	}
+
+	#rcc-locale-switcher:active:not(.rcc-dragging) #rcc-fab-face {
+		transform: scale(0.93);
+	}
+}
+
+#rcc-fab-icon {
+	display: flex !important;
+	color: var(--rcc-blue) !important;
+}
+
+/* Rings around the button: a grey track and two blue arcs while a locale loads,
+   and a full blue ring when it's ready. */
+#rcc-fab-spinner,
+#rcc-fab-ready {
+	position: absolute !important;
+	inset: -4px !important;
+	box-sizing: border-box !important;
+	border-radius: 50% !important;
+	pointer-events: none !important;
+}
+
+#rcc-fab-ready {
+	border: 3px solid var(--rcc-blue) !important;
+	opacity: 0;
+}
+
+#rcc-fab-spinner > div {
+	position: absolute !important;
+	inset: 0 !important;
+	box-sizing: border-box !important;
+	border: 3px solid transparent !important;
+	border-radius: 50% !important;
+}
+
+#rcc-fab-spinner > .rcc-track {
+	border-color: #dbe3ec !important;
+}
+
+#rcc-fab-spinner > .rcc-arc {
+	border-top-color: var(--rcc-blue) !important;
+}
+
+/* Locale code top right, stale count bottom left, clear of the caret. */
+#rcc-fab-badge,
+#rcc-stale-badge {
+	position: absolute !important;
+	align-items: center !important;
+	justify-content: center !important;
+	min-width: 16px !important;
+	padding: 3px 5px !important;
+	border-radius: 8px !important;
+	color: #ffffff !important;
+	font-size: 9px !important;
+	font-weight: 700 !important;
+	line-height: 1 !important;
+	text-align: center !important;
+	pointer-events: none !important;
+}
+
+#rcc-fab-badge {
+	top: -4px !important;
+	right: -4px !important;
+	background: var(--rcc-blue) !important;
+}
+
+#rcc-stale-badge {
+	bottom: -4px !important;
+	left: -4px !important;
+	background: var(--rcc-stale-accent) !important;
+}
+
+#rcc-fab-caret {
+	position: absolute !important;
+	right: -1px !important;
+	bottom: -1px !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	width: 16px !important;
+	height: 16px !important;
+	border: 1px solid #e2e8f0 !important;
+	border-radius: 50% !important;
+	background: #ffffff !important;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+	color: #64748b !important;
+	transition: transform 0.2s !important;
+}
+
+#rcc-locale-switcher[aria-expanded="true"] #rcc-fab-caret {
+	transform: rotate(180deg);
+}
+
+/* Text only screen readers get. */
+#rcc-stale-status,
+#rcc-switch-status {
+	position: absolute !important;
+	width: 1px !important;
+	height: 1px !important;
+	margin: -1px !important;
+	padding: 0 !important;
+	overflow: hidden !important;
+	border: 0 !important;
+	clip: rect(0 0 0 0) !important;
+	white-space: nowrap !important;
+}
+
+/* --- Cards: the locale menu and the stale panel -------------------------- */
+
+#rcc-locale-popover,
+#rcc-stale-panel {
+	position: fixed !important;
+	flex-direction: column !important;
+	gap: 4px !important;
+	padding: 8px !important;
+	border-radius: 10px !important;
+	background: #ffffff !important;
+	box-shadow:
+		0 4px 24px rgba(0, 0, 0, 0.12),
+		0 1px 4px rgba(0, 0, 0, 0.08) !important;
+	color: #1e293b !important;
+	font-family: system-ui, sans-serif !important;
+	font-size: 13px !important;
+	font-weight: 400 !important;
+	text-align: start !important;
+}
+
+#rcc-locale-popover {
+	z-index: 999998 !important;
+	min-width: 120px !important;
+}
+
+#rcc-stale-panel {
+	z-index: 999997 !important;
+	min-width: 200px !important;
+	max-width: 260px !important;
+	border-top: 3px solid var(--rcc-stale-accent) !important;
+}
+
+#rcc-locale-popover > .rcc-heading,
+#rcc-stale-panel > .rcc-heading {
+	padding: 4px 8px 2px !important;
+	color: #6b7280 !important;
+	font-size: 11px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.05em !important;
+	text-transform: uppercase !important;
+}
+
+#rcc-stale-panel > .rcc-heading {
+	color: var(--rcc-stale-text) !important;
+}
+
+/* --- Locale menu --------------------------------------------------------- */
+
+/* A rotated square, so it picks up the card's exact background. */
+#rcc-popover-pointer {
+	position: absolute !important;
+	width: 10px !important;
+	height: 10px !important;
+	border-radius: 2px !important;
+	background: #ffffff !important;
+	transform: rotate(45deg) !important;
+}
+
+#rcc-locale-popover .rcc-locale {
+	display: block !important;
+	width: 100% !important;
+	padding: 8px 12px !important;
+	border: none !important;
+	border-radius: 6px !important;
+	background: #f1f5f9 !important;
+	color: #1e293b !important;
+	cursor: pointer !important;
+	font-size: 13px !important;
+	font-weight: 400 !important;
+	text-align: left !important;
+	transition:
+		background 0.15s,
+		color 0.15s !important;
+}
+
+#rcc-locale-popover .rcc-locale:hover {
+	background: #e2e8f0 !important;
+}
+
+#rcc-locale-popover .rcc-locale[aria-disabled="true"] {
+	background: #f1f5f9 !important;
+	cursor: not-allowed !important;
+	opacity: 0.5 !important;
+}
+
+#rcc-locale-popover .rcc-locale[aria-current="true"] {
+	background: var(--rcc-blue) !important;
+	color: #ffffff !important;
+	font-weight: 600 !important;
+}
+
+#rcc-locale-popover .rcc-stale-toggle {
+	align-items: center !important;
+	gap: 4px !important;
+	width: 100% !important;
+	padding: 4px 12px 2px !important;
+	border: none !important;
+	background: transparent !important;
+	color: var(--rcc-stale-text) !important;
+	cursor: pointer !important;
+	font-family: system-ui, sans-serif !important;
+	font-size: 10px !important;
+	text-align: left !important;
+	user-select: none !important;
+}
+
+#rcc-locale-popover .rcc-stale-chevron {
+	display: inline-flex !important;
+	line-height: 1 !important;
+	transition: transform 0.2s !important;
+}
+
+#rcc-locale-popover .rcc-stale-toggle[aria-expanded="true"] .rcc-stale-chevron {
+	transform: rotate(90deg);
+}
+
+#rcc-locale-popover .rcc-stale-count {
+	font-weight: 600 !important;
+	letter-spacing: 0.03em !important;
+}
+
+/* --- Stale panel ---------------------------------------------------------- */
+
+#rcc-stale-panel > .rcc-stale-items {
+	display: flex !important;
+	flex-direction: column !important;
+	gap: 1px !important;
+	max-height: 240px !important;
+	overflow-y: auto !important;
+}
+
+#rcc-stale-panel .rcc-stale-item {
+	display: flex !important;
+	flex-direction: column !important;
+	border-radius: 4px !important;
+}
+
+#rcc-stale-panel .rcc-stale-row {
+	display: flex !important;
+	align-items: stretch !important;
+	border-radius: 4px !important;
+	transition: background 0.15s !important;
+}
+
+#rcc-stale-panel .rcc-stale-row:hover {
+	background: #f1f5f9 !important;
+}
+
+#rcc-stale-panel .rcc-stale-goto {
+	display: flex !important;
+	flex: 1 !important;
+	align-items: center !important;
+	min-width: 0 !important;
+	padding: 7px 8px !important;
+	border: none !important;
+	background: transparent !important;
+	color: #1e293b !important;
+	cursor: pointer !important;
+	font-family: system-ui, sans-serif !important;
+	font-size: 12px !important;
+	text-align: left !important;
+}
+
+#rcc-stale-panel .rcc-stale-goto > span {
+	overflow: hidden !important;
+	text-overflow: ellipsis !important;
+	white-space: nowrap !important;
+}
+
+/* Grey dark enough to read as a control, not decoration. */
+#rcc-stale-panel .rcc-stale-expand,
+#rcc-stale-panel .rcc-stale-resolve {
+	display: flex !important;
+	flex-shrink: 0 !important;
+	align-items: center !important;
+	justify-content: center !important;
+	border: none !important;
+	background: transparent !important;
+	color: #94a3b8 !important;
+	cursor: pointer !important;
+}
+
+#rcc-stale-panel .rcc-stale-expand {
+	padding: 0 4px !important;
+	transition: transform 0.15s !important;
+}
+
+#rcc-stale-panel .rcc-stale-expand[aria-expanded="true"] {
+	transform: rotate(90deg);
+}
+
+#rcc-stale-panel .rcc-stale-resolve {
+	padding: 0 8px !important;
+	border-radius: 4px !important;
+	transition:
+		color 0.15s,
+		background 0.15s !important;
+}
+
+#rcc-stale-panel .rcc-stale-resolve:is(:hover, :focus) {
+	background: var(--rcc-blue-tint) !important;
+	color: var(--rcc-blue) !important;
+}
+
+/* What changed in the source: added words green, removed ones struck through. */
+#rcc-stale-panel .rcc-stale-diff {
+	padding: 0 8px 8px !important;
+	font-size: 11px !important;
+	line-height: 1.5 !important;
+	word-break: break-word !important;
+}
+
+#rcc-stale-panel .rcc-stale-diff-label {
+	margin-bottom: 3px !important;
+	color: #9ca3af !important;
+	font-size: 9px !important;
+	letter-spacing: 0.05em !important;
+	text-transform: uppercase !important;
+}
+
+#rcc-stale-panel .rcc-added {
+	border-radius: 2px !important;
+	background: #dcfce7 !important;
+	color: #15803d !important;
+}
+
+#rcc-stale-panel .rcc-removed {
+	color: #9ca3af !important;
+	text-decoration: line-through !important;
+}
+
+#rcc-stale-panel .rcc-caught-up {
+	padding: 8px !important;
+	color: #64748b !important;
+	font-size: 12px !important;
+	text-align: left !important;
+}
+
+#rcc-stale-panel > .rcc-resolve-all {
+	width: 100% !important;
+	margin-top: 4px !important;
+	padding: 6px 10px !important;
+	border: none !important;
+	border-radius: 5px !important;
+	background: var(--rcc-blue) !important;
+	color: #ffffff !important;
+	cursor: pointer !important;
+	font-family: system-ui, sans-serif !important;
+	font-size: 11px !important;
+	font-weight: 600 !important;
+	text-align: center !important;
+	transition: background 0.15s !important;
+}
+
+#rcc-stale-panel > .rcc-resolve-all:hover {
+	background: var(--rcc-blue-dark) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#rcc-fab-caret,
+	#rcc-locale-popover .rcc-stale-chevron,
+	#rcc-stale-panel .rcc-stale-expand {
+		transition: none !important;
+	}
+}
