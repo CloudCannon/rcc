@@ -447,6 +447,10 @@ async function switchLocaleInner(
 	// setupEditor is reused by the reconcile pass, so elements CC adds or
 	// re-keys later get wired the same way.
 
+	// Edits made while other editors are still being created, saved once setup
+	// completes.
+	const earlyEdits = new Map<TrackedElement, () => Promise<void>>();
+
 	const setupEditor = async (
 		t: TrackedElement,
 		value: string,
@@ -470,47 +474,64 @@ async function switchLocaleInner(
 			// Suppress the onChange setContent fires on creation, so a
 			// reconcile-created editor doesn't write its initial value back.
 			let applying = true;
+			let wasFocused = false;
+			t.element.addEventListener("focus", () => {
+				t.focused = true;
+				wasFocused = true;
+			});
+			t.element.addEventListener("blur", () => {
+				t.focused = false;
+			});
+
+			const save = async (content: string): Promise<void> => {
+				// No entry yet — create a full one. Seeding _base_original with
+				// the source makes stale detection work from this first save,
+				// before write-locales has ever run for this key.
+				if (!t.hasLocaleEntry) {
+					// Enforce "no empty originals" at the write site too.
+					if (isEmptySource(t.originalContent)) return;
+					log(`[${t.roseyKey}] onChange → creating new locale entry`);
+					// Flip before the await so a rapid follow-up keystroke takes
+					// the ".value" path instead of double-creating.
+					t.hasLocaleEntry = true;
+					t.baseOriginal = t.originalContent;
+					t.localeOriginal = t.originalContent;
+					try {
+						await file.data.set({
+							slug: t.roseyKey,
+							value: {
+								original: t.originalContent,
+								value: content,
+								_base_original: t.originalContent,
+							},
+						});
+					} catch (err) {
+						warn(`[${t.roseyKey}] failed to create locale entry:`, err);
+					}
+					syncDuplicateSiblings(t, content);
+					return;
+				}
+
+				log(`[${t.roseyKey}] onChange → set(".value")`);
+				await file.data.set({ slug: `${t.roseyKey}.value`, value: content });
+				if (t.stale) {
+					resolveStale(t, file);
+				}
+				syncDuplicateSiblings(t, content);
+			};
+
 			const editor = await cc.createTextEditableRegion(
 				t.element,
 				async (content) => {
 					if (myGeneration !== state.switchGeneration) return;
-					if (!setupComplete || applying) return;
-					if (content == null) return;
-
-					// No entry yet — create a full one. Seeding _base_original with
-					// the source makes stale detection work from this first save,
-					// before write-locales has ever run for this key.
-					if (!t.hasLocaleEntry) {
-						// Enforce "no empty originals" at the write site too.
-						if (isEmptySource(t.originalContent)) return;
-						log(`[${t.roseyKey}] onChange → creating new locale entry`);
-						// Flip before the await so a rapid follow-up keystroke takes
-						// the ".value" path instead of double-creating.
-						t.hasLocaleEntry = true;
-						t.baseOriginal = t.originalContent;
-						t.localeOriginal = t.originalContent;
-						try {
-							await file.data.set({
-								slug: t.roseyKey,
-								value: {
-									original: t.originalContent,
-									value: content,
-									_base_original: t.originalContent,
-								},
-							});
-						} catch (err) {
-							warn(`[${t.roseyKey}] failed to create locale entry:`, err);
-						}
-						syncDuplicateSiblings(t, content);
+					if (applying || content == null) return;
+					if (!setupComplete) {
+						// CC also reports changes as it fills an editor, so only a
+						// field the user has been in counts as edited.
+						if (wasFocused) earlyEdits.set(t, () => save(content));
 						return;
 					}
-
-					log(`[${t.roseyKey}] onChange → set(".value")`);
-					await file.data.set({ slug: `${t.roseyKey}.value`, value: content });
-					if (t.stale) {
-						resolveStale(t, file);
-					}
-					syncDuplicateSiblings(t, content);
+					await save(content);
 				},
 				{
 					elementType,
@@ -521,13 +542,6 @@ async function switchLocaleInner(
 			t.editor = editor;
 			editor.setContent(value);
 			applying = false;
-
-			t.element.addEventListener("focus", () => {
-				t.focused = true;
-			});
-			t.element.addEventListener("blur", () => {
-				t.focused = false;
-			});
 			return true;
 		} catch (err) {
 			warn(`Failed to set up editor for "${t.roseyKey}":`, err);
@@ -555,6 +569,13 @@ async function switchLocaleInner(
 	// above drains while the gate is still closed, then open the gate.
 	await Promise.resolve();
 	setupComplete = true;
+	// Started together, not awaited in turn, so a newer edit can't be overwritten.
+	for (const [t, saveEdit] of earlyEdits) {
+		saveEdit().catch((err) => {
+			warn(`[${t.roseyKey}] failed to save an edit made during setup:`, err);
+		});
+	}
+	earlyEdits.clear();
 	log(`Setup complete for "${locale}" (generation ${myGeneration})`);
 
 	// --- Listen for external data changes -----------------------------------

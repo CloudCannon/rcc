@@ -79,6 +79,8 @@ copy, and Rosey builds from the old one.
   longer than the last, up to 30 seconds or more. CloudCannon leaves text editor
   toolbars on the page when their editors go, and they slow down creating new ones.
   The connector now hides their container while no toolbar is showing.
+- **Edits made while a locale is still loading** showed on the page but weren't
+  saved. They're now saved when loading finishes.
 - **Empty elements** no longer get a yellow outline in the locale view.
 - **`locales` and `base` in the Rosey config.** The commands and `init` only worked
   with a folder named `locales` that had `base.json` beside it. They now use the

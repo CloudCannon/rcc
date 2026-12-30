@@ -1652,6 +1652,7 @@ async function switchLocaleInner(locale, myGeneration) {
       }, SIBLING_SYNC_MS)
     );
   };
+  const earlyEdits = /* @__PURE__ */ new Map();
   const setupEditor = async (t, value) => {
     try {
       const inputConfig = originalInputConfigs.get(t.roseyKey);
@@ -1661,39 +1662,53 @@ async function switchLocaleInner(locale, myGeneration) {
       const isRichText = isSource || capturedType === "html" || capturedType === "markdown";
       const elementType = resolveEditorElementType(t.element, isRichText);
       let applying = true;
+      let wasFocused = false;
+      t.element.addEventListener("focus", () => {
+        t.focused = true;
+        wasFocused = true;
+      });
+      t.element.addEventListener("blur", () => {
+        t.focused = false;
+      });
+      const save = async (content) => {
+        if (!t.hasLocaleEntry) {
+          if (isEmptySource(t.originalContent)) return;
+          log(`[${t.roseyKey}] onChange \u2192 creating new locale entry`);
+          t.hasLocaleEntry = true;
+          t.baseOriginal = t.originalContent;
+          t.localeOriginal = t.originalContent;
+          try {
+            await file.data.set({
+              slug: t.roseyKey,
+              value: {
+                original: t.originalContent,
+                value: content,
+                _base_original: t.originalContent
+              }
+            });
+          } catch (err) {
+            warn(`[${t.roseyKey}] failed to create locale entry:`, err);
+          }
+          syncDuplicateSiblings(t, content);
+          return;
+        }
+        log(`[${t.roseyKey}] onChange \u2192 set(".value")`);
+        await file.data.set({ slug: `${t.roseyKey}.value`, value: content });
+        if (t.stale) {
+          resolveStale(t, file);
+        }
+        syncDuplicateSiblings(t, content);
+      };
       const editor = await cc.createTextEditableRegion(
         t.element,
         async (content) => {
           if (myGeneration !== state.switchGeneration) return;
-          if (!setupComplete || applying) return;
-          if (content == null) return;
-          if (!t.hasLocaleEntry) {
-            if (isEmptySource(t.originalContent)) return;
-            log(`[${t.roseyKey}] onChange \u2192 creating new locale entry`);
-            t.hasLocaleEntry = true;
-            t.baseOriginal = t.originalContent;
-            t.localeOriginal = t.originalContent;
-            try {
-              await file.data.set({
-                slug: t.roseyKey,
-                value: {
-                  original: t.originalContent,
-                  value: content,
-                  _base_original: t.originalContent
-                }
-              });
-            } catch (err) {
-              warn(`[${t.roseyKey}] failed to create locale entry:`, err);
-            }
-            syncDuplicateSiblings(t, content);
+          if (applying || content == null) return;
+          if (!setupComplete) {
+            if (wasFocused) earlyEdits.set(t, () => save(content));
             return;
           }
-          log(`[${t.roseyKey}] onChange \u2192 set(".value")`);
-          await file.data.set({ slug: `${t.roseyKey}.value`, value: content });
-          if (t.stale) {
-            resolveStale(t, file);
-          }
-          syncDuplicateSiblings(t, content);
+          await save(content);
         },
         {
           elementType,
@@ -1704,12 +1719,6 @@ async function switchLocaleInner(locale, myGeneration) {
       t.editor = editor;
       editor.setContent(value);
       applying = false;
-      t.element.addEventListener("focus", () => {
-        t.focused = true;
-      });
-      t.element.addEventListener("blur", () => {
-        t.focused = false;
-      });
       return true;
     } catch (err) {
       warn(`Failed to set up editor for "${t.roseyKey}":`, err);
@@ -1730,6 +1739,12 @@ async function switchLocaleInner(locale, myGeneration) {
   if (myGeneration !== state.switchGeneration) return;
   await Promise.resolve();
   setupComplete = true;
+  for (const [t, saveEdit] of earlyEdits) {
+    saveEdit().catch((err) => {
+      warn(`[${t.roseyKey}] failed to save an edit made during setup:`, err);
+    });
+  }
+  earlyEdits.clear();
   log(`Setup complete for "${locale}" (generation ${myGeneration})`);
   const resyncEditors = async (opts) => {
     if (myGeneration !== state.switchGeneration) return;
